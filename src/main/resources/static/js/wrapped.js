@@ -13,6 +13,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const scaler = document.getElementById('wrappedScaler');
     const stage = document.getElementById('wrappedStage');
     const slideContent = document.getElementById('wrappedSlideContent');
+    const slideContentExit = document.getElementById('wrappedSlideContentExit');
+    const ambient = document.getElementById('wrappedAmbient');
     const progressRow = document.getElementById('wrappedProgressRow');
     const tapPrev = document.getElementById('wrappedTapPrev');
     const tapNext = document.getElementById('wrappedTapNext');
@@ -319,17 +321,27 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="brand-url">steam-widget.com</span>
         </div>`;
 
-    const blob = (style) => `<div class="wrapped-blob" style="${style}"></div>`;
+    // Ambient blob glow is rendered once per generated Wrapped (into the non-sliding
+    // #wrappedAmbient layer) rather than per slide — it used to be redeclared inside each
+    // slide and clipped at that slide's own edge, cutting off hard right at the transition seam.
+    const renderAmbientBlobs = () => {
+        ambient.innerHTML = `
+            <div class="wrapped-blob" style="width:620px;height:620px;top:-220px;left:-180px;"></div>
+            <div class="wrapped-blob" style="width:520px;height:520px;bottom:-180px;right:-160px;"></div>`;
+    };
 
     const applyTheme = (themeId) => {
         const theme = themeColorsById[themeId] || themeColorsById.CARD || {
             backgroundStart: '#1f1d1b', backgroundEnd: '#322e28', accent: '#e07d26', text: '#e8e2d3', muted: '#a69c89'
         };
-        slideContent.style.setProperty('--w-bg-start', theme.backgroundStart);
-        slideContent.style.setProperty('--w-bg-end', theme.backgroundEnd);
-        slideContent.style.setProperty('--w-accent', theme.accent);
-        slideContent.style.setProperty('--w-text', theme.text);
-        slideContent.style.setProperty('--w-muted', theme.muted);
+        // Set on the scaler (not slideContent) so the custom properties inherit down to both
+        // slideContent and the scaler's own background — the sliver the slide-transition
+        // reveals mid-slide then matches the slide's gradient instead of flashing black.
+        scaler.style.setProperty('--w-bg-start', theme.backgroundStart);
+        scaler.style.setProperty('--w-bg-end', theme.backgroundEnd);
+        scaler.style.setProperty('--w-accent', theme.accent);
+        scaler.style.setProperty('--w-text', theme.text);
+        scaler.style.setProperty('--w-muted', theme.muted);
     };
 
     // ── Theme picker ─────────────────────────────────────────────────────────
@@ -366,8 +378,6 @@ document.addEventListener('DOMContentLoaded', () => {
             ? `<img class="wrapped-avatar" src="${escapeHtml(profile.avatarUrl)}" crossorigin="anonymous" alt="">`
             : `<div class="wrapped-icon-badge"><span class="material-symbols-outlined">person</span></div>`;
         return `
-            ${blob('width:620px;height:620px;top:-220px;left:-180px;')}
-            ${blob('width:520px;height:520px;bottom:-180px;right:-160px;')}
             <div class="wrapped-slide-inner">
                 ${avatar}
                 <span class="wrapped-eyebrow">Steam Wrapped</span>
@@ -386,7 +396,6 @@ document.addEventListener('DOMContentLoaded', () => {
             subcaption = `That's ${pct}% of your all-time ${fmtDuration(alltime.alltimeHours, alltime.alltimeMinutes)} on record.`;
         }
         return `
-            ${blob('width:560px;height:560px;top:-200px;right:-180px;')}
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">timer</span></span>
                 <span class="wrapped-eyebrow">Total playtime · ${escapeHtml(period.label)}</span>
@@ -401,7 +410,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const buildTopGameSlide = (periodStats, period) => {
         const duration = fmtMinutes(periodStats.topGame.minutes);
         return `
-            ${blob('width:600px;height:600px;bottom:-220px;left:-180px;')}
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">emoji_events</span></span>
                 <span class="wrapped-eyebrow">Most played game</span>
@@ -414,7 +422,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const buildVarietySlide = (periodStats, period, previousStats) => {
         const count = periodStats.uniqueGames;
         return `
-            ${blob('width:560px;height:560px;top:-200px;left:-180px;')}
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">sports_esports</span></span>
                 <span class="wrapped-eyebrow">Game rotation</span>
@@ -428,7 +435,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const buildActiveDaysSlide = (periodStats, period, previousStats) => {
         const days = periodStats.activeDays;
         return `
-            ${blob('width:560px;height:560px;bottom:-200px;left:-180px;')}
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">event_available</span></span>
                 <span class="wrapped-eyebrow">Showing up</span>
@@ -446,7 +452,6 @@ document.addEventListener('DOMContentLoaded', () => {
             ? `You're currently on a ${currentStreakDays} day streak — keep it going.`
             : '';
         return `
-            ${blob('width:560px;height:560px;bottom:-200px;right:-180px;')}
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">local_fire_department</span></span>
                 <span class="wrapped-eyebrow">Dedication</span>
@@ -462,7 +467,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const value = hours > 0 ? hours : minutes;
         const unit = hours > 0 ? 'HOURS' : 'MINUTES';
         return `
-            ${blob('width:560px;height:560px;top:-200px;right:-180px;')}
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">star</span></span>
                 <span class="wrapped-eyebrow">Peak day</span>
@@ -489,8 +493,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="recap-value">${escapeHtml(item.value)}</span>
             </div>`).join('');
         return `
-            ${blob('width:600px;height:600px;top:-220px;left:-180px;')}
-            ${blob('width:500px;height:500px;bottom:-180px;right:-160px;')}
             <div class="wrapped-slide-inner" style="gap:28px;">
                 <span class="wrapped-eyebrow">${escapeHtml(period.label)} Recap</span>
                 <h2 class="wrapped-headline" style="font-size:72px;">That's a wrap!</h2>
@@ -586,9 +588,45 @@ document.addEventListener('DOMContentLoaded', () => {
         tick();
     };
 
-    const showSlide = (index) => {
+    // direction: 'next' | 'prev' | null — picks which way the new slide arrives from,
+    // so moving through the story reads as travel along a line rather than a plain swap.
+    const SLIDE_ENTER_CLASSES = ['wrapped-enter-next', 'wrapped-enter-prev', 'wrapped-enter-initial'];
+
+    const SLIDE_EXIT_CLASSES = ['wrapped-exit-next', 'wrapped-exit-prev'];
+
+    // Freezes the slide that's leaving as a snapshot in the exit layer and slides it fully
+    // off the opposite edge, in lockstep with the incoming slide, so the two read as one
+    // continuous strip passing by rather than an instant cut.
+    const animateSlideExit = (direction) => {
+        slideContentExit.classList.remove(...SLIDE_EXIT_CLASSES, 'is-active');
+        slideContentExit.innerHTML = slideContent.innerHTML;
+        // Switching display:none -> flex and starting the animation must land in separate
+        // style recalcs, or the browser never actually starts the animation (it computes a
+        // name/duration but stays parked on frame 0 forever) — so reflow once after making
+        // the layer visible, and only then add the class that kicks off the slide-out.
+        slideContentExit.classList.add('is-active');
+        void slideContentExit.offsetWidth;
+        slideContentExit.classList.add(direction === 'next' ? 'wrapped-exit-next' : 'wrapped-exit-prev');
+        slideContentExit.addEventListener('animationend', () => {
+            slideContentExit.classList.remove(...SLIDE_EXIT_CLASSES, 'is-active');
+            slideContentExit.innerHTML = '';
+        }, { once: true });
+    };
+
+    const showSlide = (index, direction = null) => {
         currentIndex = Math.max(0, Math.min(slides.length - 1, index));
+        if (direction) animateSlideExit(direction);
+        // Remove any previous enter class and force a reflow before re-adding one, otherwise
+        // re-triggering the same direction twice in a row (e.g. two "next" taps) would not
+        // restart the CSS animation.
+        slideContent.classList.remove(...SLIDE_ENTER_CLASSES);
+        void slideContent.offsetWidth;
         slideContent.innerHTML = slides[currentIndex].render();
+        slideContent.classList.add(
+            direction === 'next' ? 'wrapped-enter-next'
+                : direction === 'prev' ? 'wrapped-enter-prev'
+                    : 'wrapped-enter-initial'
+        );
         slides.forEach((_, i) => setFillForIndex(i, i < currentIndex ? 100 : 0));
         startTimer();
     };
@@ -600,15 +638,15 @@ document.addEventListener('DOMContentLoaded', () => {
             setFillForIndex(currentIndex, 100);
             return;
         }
-        showSlide(currentIndex + 1);
+        showSlide(currentIndex + 1, 'next');
     };
 
     const goPrev = () => {
         if (!storyActive || currentIndex === 0) {
-            if (storyActive) showSlide(0);
+            if (storyActive) showSlide(0, 'prev');
             return;
         }
-        showSlide(currentIndex - 1);
+        showSlide(currentIndex - 1, 'prev');
     };
 
     const onZonePointerDown = (action) => (e) => {
@@ -756,6 +794,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const prevTransform = stage.style.transform;
         stage.style.transform = 'none';
+        // The slide itself is transparent on the live page (the gradient backdrop lives on
+        // the scaler so it stays continuous across slide transitions) — restore it directly
+        // on the exported element so the downloaded/shared PNG still carries the theme.
+        const prevBackground = slideContent.style.background;
+        slideContent.style.background = getComputedStyle(scaler).backgroundImage;
         await waitForImages(slideContent);
         // A plain timeout (not requestAnimationFrame) so this can't stall if the tab is
         // backgrounded/throttled right as the user taps download/share.
@@ -769,6 +812,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         } finally {
             stage.style.transform = prevTransform;
+            slideContent.style.background = prevBackground;
         }
     };
 
@@ -894,6 +938,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         renderProgressBars();
         applyTheme(themeSelect.value);
+        renderAmbientBlobs();
         wrappedMessage.classList.add('hidden');
         wrappedSection.classList.remove('hidden');
         updateStageScale();

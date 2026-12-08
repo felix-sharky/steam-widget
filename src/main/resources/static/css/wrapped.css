@@ -9,7 +9,10 @@
     overflow: hidden;
     border-radius: 1.5rem;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
-    background: #000;
+    /* The one true backdrop: painted here, on the frame that never slides, instead of on each
+       slide, so it reads as one continuous gradient straight through every transition instead
+       of resetting at the seam between the outgoing and incoming slide. */
+    background: linear-gradient(160deg, var(--w-bg-start, #140a1f), var(--w-bg-end, #3b0764));
 }
 
 .wrapped-stage {
@@ -25,10 +28,21 @@
     height: 1920px;
     position: relative;
     overflow: hidden;
-    background: linear-gradient(160deg, var(--w-bg-start, #140a1f), var(--w-bg-end, #3b0764));
+    /* Transparent on purpose — the gradient lives on .wrapped-stage-scaler. A background
+       here is restored only momentarily, by JS, when exporting a single slide to PNG. */
     color: var(--w-text, #faf5ff);
     display: flex;
     flex-direction: column;
+}
+
+/* Ambient blob glow lives here, once, instead of inside each sliding slide — it used to be
+   re-declared per slide and clipped at that slide's own edge, so it visibly cut off right at
+   the transition seam. As a layer that never slides, it stays put and never resets. */
+.wrapped-ambient {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
 }
 
 .wrapped-blob {
@@ -104,6 +118,73 @@
     50% { transform: translate(22px, -18px) scale(1.07); }
 }
 
+/* Story-to-story navigation: the outgoing slide (frozen snapshot in .wrapped-slide-exit)
+   and the incoming slide travel the full stage width in the same direction, in lockstep —
+   same duration and easing on both — so the departing and arriving slides' edges meet with
+   no gap the whole way through, reading as one continuous strip rather than a cut/swap. */
+#wrappedSlideContent.wrapped-enter-next {
+    animation: wrappedSlideEnterNext 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#wrappedSlideContent.wrapped-enter-prev {
+    animation: wrappedSlideEnterPrev 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#wrappedSlideContent.wrapped-enter-initial {
+    animation: wrappedSlideEnterInitial 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wrappedSlideEnterNext {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+}
+
+@keyframes wrappedSlideEnterPrev {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+}
+
+@keyframes wrappedSlideEnterInitial {
+    from { transform: scale(0.97); opacity: 0.4; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+.wrapped-slide-exit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: none;
+    pointer-events: none;
+}
+
+.wrapped-slide-exit.is-active {
+    display: flex;
+}
+
+/* The exit layer is a frozen snapshot of the slide that's leaving — its own entrance
+   animations and the blob drift loop would otherwise replay/keep running on it. */
+.wrapped-slide-exit * {
+    animation: none !important;
+}
+
+.wrapped-slide-exit.wrapped-exit-next {
+    animation: wrappedSlideExitNext 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wrapped-slide-exit.wrapped-exit-prev {
+    animation: wrappedSlideExitPrev 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wrappedSlideExitNext {
+    from { transform: translateX(0); }
+    to { transform: translateX(-100%); }
+}
+
+@keyframes wrappedSlideExitPrev {
+    from { transform: translateX(0); }
+    to { transform: translateX(100%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .wrapped-blob {
         animation: none;
@@ -114,6 +195,15 @@
         animation: wrappedFadeOnly 220ms ease-out both;
         animation-delay: 0ms !important;
         transform: none;
+    }
+    #wrappedSlideContent.wrapped-enter-next,
+    #wrappedSlideContent.wrapped-enter-prev,
+    #wrappedSlideContent.wrapped-enter-initial {
+        animation: wrappedFadeOnly 180ms ease-out both;
+    }
+    .wrapped-slide-exit.wrapped-exit-next,
+    .wrapped-slide-exit.wrapped-exit-prev {
+        animation: wrappedFadeOnly 180ms ease-out reverse both;
     }
 }
 
