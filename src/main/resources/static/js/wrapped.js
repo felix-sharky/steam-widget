@@ -19,6 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const restartBtn = document.getElementById('wrappedRestartBtn');
     const downloadBtn = document.getElementById('wrappedDownloadBtn');
     const shareBtn = document.getElementById('wrappedShareBtn');
+    const fullscreenBtn = document.getElementById('wrappedFullscreenBtn');
+    const controlsBar = document.getElementById('wrappedControlsBar');
 
     const periodModeInputs = document.querySelectorAll('input[name="periodMode"]');
     const periodYearInput = document.getElementById('periodYear');
@@ -43,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let elapsedBeforePause = 0;
     let storyActive = false;
     let pressState = null;
+    let isFullscreenActive = false;
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -641,6 +644,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('pointercancel', onWindowPointerCancel);
 
     document.addEventListener('keydown', (e) => {
+        // Browsers already send Escape to exitFullscreen handlers for native fullscreen;
+        // this covers the CSS-only overlay path (e.g. requestFullscreen unsupported/blocked).
+        if (e.key === 'Escape' && isFullscreenActive && !document.fullscreenElement) {
+            exitFullscreen();
+            return;
+        }
         if (!storyActive) return;
         if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goNext(); }
         else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
@@ -655,8 +664,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const updateStageScale = () => {
         const outer = scaler.parentElement;
-        const availableWidth = Math.min(outer.clientWidth - 16, 420);
-        const availableHeight = Math.min(window.innerHeight * 0.72, 760);
+        const availableWidth = isFullscreenActive ? window.innerWidth : Math.min(outer.clientWidth - 16, 420);
+        // Reserve room for the overlaid controls bar so it never covers the slide's own
+        // footer brand / nav hint, which otherwise sit flush with the full-bleed stage edge.
+        const availableHeight = isFullscreenActive
+            ? window.innerHeight - (controlsBar.offsetHeight + 28)
+            : Math.min(window.innerHeight * 0.72, 760);
         const scale = Math.max(0.1, Math.min(availableWidth / STAGE_WIDTH, availableHeight / STAGE_HEIGHT));
         stage.style.transform = `scale(${scale})`;
         scaler.style.width = `${STAGE_WIDTH * scale}px`;
@@ -664,6 +677,53 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.addEventListener('resize', updateStageScale);
+
+    // ── Fullscreen mode ──────────────────────────────────────────────────────
+    // Driven by a CSS class (not just the Fullscreen API) so it also works on iOS Safari,
+    // which never implements requestFullscreen on a plain element. Native fullscreen is
+    // attempted as an enhancement where supported, and either path ends in the same state.
+
+    const syncFullscreenIcon = () => {
+        const icon = fullscreenBtn.querySelector('.material-symbols-outlined');
+        icon.textContent = isFullscreenActive ? 'fullscreen_exit' : 'fullscreen';
+        const label = isFullscreenActive ? 'Exit fullscreen' : 'Enter fullscreen';
+        fullscreenBtn.setAttribute('aria-label', label);
+        fullscreenBtn.title = label;
+    };
+
+    const enterFullscreen = async () => {
+        isFullscreenActive = true;
+        wrappedSection.classList.add('wrapped-fullscreen');
+        document.documentElement.classList.add('wrapped-fullscreen-lock');
+        syncFullscreenIcon();
+        updateStageScale();
+        const target = scaler.parentElement;
+        try {
+            if (target.requestFullscreen) await target.requestFullscreen();
+        } catch (e) {
+            // Unsupported or blocked — the CSS overlay above already delivers fullscreen.
+        }
+    };
+
+    const exitFullscreen = async () => {
+        isFullscreenActive = false;
+        wrappedSection.classList.remove('wrapped-fullscreen');
+        document.documentElement.classList.remove('wrapped-fullscreen-lock');
+        syncFullscreenIcon();
+        updateStageScale();
+        if (document.fullscreenElement) {
+            try { await document.exitFullscreen(); } catch (e) { /* ignore */ }
+        }
+    };
+
+    fullscreenBtn.addEventListener('click', () => {
+        if (isFullscreenActive) exitFullscreen(); else enterFullscreen();
+    });
+
+    // Keeps state in sync when the browser exits native fullscreen on its own (Esc, F11, swipe).
+    document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && isFullscreenActive) exitFullscreen();
+    });
 
     // ── Export (download / share) ────────────────────────────────────────────
 

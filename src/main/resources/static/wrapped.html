@@ -191,6 +191,9 @@
                 <div class="wrapped-stage" id="wrappedStage">
                     <div class="wrapped-slide-content" id="wrappedSlideContent"></div>
                     <div class="wrapped-progress-row" id="wrappedProgressRow"></div>
+                    <button type="button" id="wrappedFullscreenBtn" class="wrapped-fullscreen-toggle" aria-label="Enter fullscreen" title="Fullscreen">
+                        <span class="material-symbols-outlined">fullscreen</span>
+                    </button>
                     <div class="wrapped-tap-zone left" id="wrappedTapPrev" aria-label="Previous slide" role="button"></div>
                     <div class="wrapped-tap-zone right" id="wrappedTapNext" aria-label="Next slide" role="button"></div>
                     <div class="wrapped-slide-nav-hint">Tap to navigate</div>
@@ -198,7 +201,7 @@
             </div>
         </div>
 
-        <div class="wrapped-controls-bar">
+        <div class="wrapped-controls-bar" id="wrappedControlsBar">
             <button type="button" id="wrappedRestartBtn"
                     class="badge-btn-secondary px-5 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 flex items-center gap-2">
                 <span class="material-symbols-outlined text-base">replay</span> Restart

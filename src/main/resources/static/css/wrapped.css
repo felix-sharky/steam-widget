@@ -38,6 +38,83 @@
     opacity: 0.55;
     background: var(--w-accent, #c084fc);
     pointer-events: none;
+    animation: wrappedBlobDrift 10s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.wrapped-blob:nth-of-type(2) {
+    animation-duration: 12s;
+    animation-direction: reverse;
+}
+
+/* Slide content enters fresh on every innerHTML swap (new / vs. prev / next), so a plain
+   per-element entrance here doubles as the story's slide-transition — no JS restart needed. */
+.wrapped-slide-inner > * {
+    opacity: 0;
+    animation: wrappedRiseIn 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wrapped-slide-inner > *:nth-child(1) { animation-delay: 40ms; }
+.wrapped-slide-inner > *:nth-child(2) { animation-delay: 150ms; }
+.wrapped-slide-inner > *:nth-child(3) { animation-delay: 260ms; }
+.wrapped-slide-inner > *:nth-child(4) { animation-delay: 360ms; }
+.wrapped-slide-inner > *:nth-child(5) { animation-delay: 450ms; }
+.wrapped-slide-inner > *:nth-child(6) { animation-delay: 520ms; }
+
+.wrapped-slide-inner .wrapped-big-number,
+.wrapped-slide-inner .wrapped-headline {
+    animation-name: wrappedPopIn;
+}
+
+.wrapped-slide-inner .wrapped-recap-grid {
+    animation-name: wrappedFadeOnly;
+}
+
+.wrapped-recap-item {
+    opacity: 0;
+    animation: wrappedRiseIn 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wrapped-recap-grid .wrapped-recap-item:nth-child(1) { animation-delay: 420ms; }
+.wrapped-recap-grid .wrapped-recap-item:nth-child(2) { animation-delay: 490ms; }
+.wrapped-recap-grid .wrapped-recap-item:nth-child(3) { animation-delay: 560ms; }
+.wrapped-recap-grid .wrapped-recap-item:nth-child(4) { animation-delay: 630ms; }
+
+.wrapped-footer-brand {
+    opacity: 0;
+    animation: wrappedFadeOnly 480ms cubic-bezier(0.16, 1, 0.3, 1) 640ms both;
+}
+
+@keyframes wrappedRiseIn {
+    from { opacity: 0; transform: translateY(26px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes wrappedPopIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.86); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes wrappedFadeOnly {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes wrappedBlobDrift {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(22px, -18px) scale(1.07); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wrapped-blob {
+        animation: none;
+    }
+    .wrapped-slide-inner > *,
+    .wrapped-recap-item,
+    .wrapped-footer-brand {
+        animation: wrappedFadeOnly 220ms ease-out both;
+        animation-delay: 0ms !important;
+        transform: none;
+    }
 }
 
 .wrapped-slide-inner {
@@ -287,6 +364,84 @@
     font-size: 20px;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+}
+
+.wrapped-fullscreen-toggle {
+    position: absolute;
+    top: 140px;
+    right: 48px;
+    z-index: 12;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.38);
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.wrapped-fullscreen-toggle:hover {
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.wrapped-fullscreen-toggle:active {
+    transform: scale(0.9);
+}
+
+.wrapped-fullscreen-toggle:focus-visible {
+    outline: 2px solid var(--w-accent, #c084fc);
+    outline-offset: 3px;
+}
+
+.wrapped-fullscreen-toggle .material-symbols-outlined {
+    font-size: 44px;
+}
+
+/* CSS-driven fullscreen overlay — works even where the Fullscreen API can't be used
+   (iOS Safari on a non-<video> element), and stays the single source of truth that
+   the native API enhances rather than replaces. */
+html.wrapped-fullscreen-lock,
+html.wrapped-fullscreen-lock body {
+    overflow: hidden;
+}
+
+#wrappedSection.wrapped-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    margin: 0;
+    padding: 0;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+}
+
+.wrapped-fullscreen .wrapped-stage-outer {
+    padding: 0;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+}
+
+.wrapped-fullscreen .wrapped-stage-scaler {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.wrapped-fullscreen .wrapped-controls-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    z-index: 1001;
+    padding: 0 24px;
 }
 
 .wrapped-controls-bar {
