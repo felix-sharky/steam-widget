@@ -395,6 +395,19 @@ document.addEventListener('DOMContentLoaded', () => {
             ${footerBrand()}`;
     };
 
+    const buildTrackingSinceSlide = (trackedSinceDate) => {
+        const days = Math.max(0, Math.round((Date.now() - trackedSinceDate.getTime()) / 86400000));
+        const dateLabel = trackedSinceDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        return `
+            <div class="wrapped-slide-inner">
+                <span class="wrapped-icon-badge"><span class="material-symbols-outlined">calendar_month</span></span>
+                <span class="wrapped-eyebrow">Tracking since</span>
+                <h2 class="wrapped-headline" data-type-text="${escapeHtml(dateLabel)}"></h2>
+                <p class="wrapped-caption">${days.toLocaleString()} day${days === 1 ? '' : 's'} of history — that's how far back this Wrapped can see.</p>
+            </div>
+            ${footerBrand()}`;
+    };
+
     const buildTotalPlaytimeSlide = (periodStats, period, alltime, previousStats) => {
         const { hours, minutes } = minutesToHM(periodStats.totalMinutes);
         let subcaption = '';
@@ -521,9 +534,43 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    const buildSlides = ({ periodStats, period, profile, alltime, currentStreakDays, previousStats }) => {
+    // Finds the first day tracking data exists for, across the whole profile (not just the
+    // selected period). A month-level scan over the full history keeps the payload small; once
+    // the earliest month is known, a single narrow day-level fetch pins down the exact date.
+    const getEarliestTrackedDate = async (steamId) => {
+        const months = await fetchJsonOrNull(`/api/tracking/profile-month?steamid=${encodeURIComponent(steamId)}`);
+        if (!Array.isArray(months) || !months.length) return null;
+
+        let minYear = null;
+        let minMonth = null;
+        months.forEach((m) => {
+            const y = Number(m.id?.year);
+            const mo = Number(m.id?.month);
+            if (!Number.isFinite(y) || !Number.isFinite(mo)) return;
+            if (minYear === null || y < minYear || (y === minYear && mo < minMonth)) {
+                minYear = y;
+                minMonth = mo;
+            }
+        });
+        if (minYear === null) return null;
+
+        const monthStart = `${minYear}-${pad2(minMonth)}-01`;
+        const lastDay = new Date(minYear, minMonth, 0).getDate();
+        const monthEnd = `${minYear}-${pad2(minMonth)}-${pad2(lastDay)}`;
+        const dateParams = new URLSearchParams({ steamid: steamId, startDate: monthStart, endDate: monthEnd });
+        const days = await fetchJsonOrNull(`/api/tracking/profile-date?${dateParams}`);
+        const earliestIso = Array.isArray(days) && days.length
+            ? days.map((d) => d.id?.date).filter(Boolean).sort()[0]
+            : null;
+        return parseIsoDate(earliestIso || monthStart);
+    };
+
+    const buildSlides = ({ periodStats, period, profile, alltime, currentStreakDays, previousStats, trackedSinceDate }) => {
         const built = [{ render: () => buildCoverSlide(profile, period) }];
 
+        if (trackedSinceDate) {
+            built.push({ render: () => buildTrackingSinceSlide(trackedSinceDate) });
+        }
         built.push({ render: () => buildTotalPlaytimeSlide(periodStats, period, alltime, previousStats) });
         if (periodStats.topGame) {
             built.push({ render: () => buildTopGameSlide(periodStats, period) });
@@ -1077,12 +1124,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const dateParams = new URLSearchParams({ steamid: steamId, startDate: period.startDate, endDate: period.endDate });
         const previousDateParams = new URLSearchParams({ steamid: steamId, startDate: previousRange.startDate, endDate: previousRange.endDate });
         const insightParams = new URLSearchParams({ steamid: steamId });
-        const [rows, prevRows, playtimeInsights, activityInsights, profile] = await Promise.all([
+        const [rows, prevRows, playtimeInsights, activityInsights, profile, trackedSinceDate] = await Promise.all([
             fetchJsonOrNull(`/api/tracking/profile-date?${dateParams}`),
             fetchJsonOrNull(`/api/tracking/profile-date?${previousDateParams}`),
             fetchJsonOrNull(`/api/tracking/insights/playtime?${insightParams}`),
             fetchJsonOrNull(`/api/tracking/insights/activity?${insightParams}`),
-            fetchJsonOrNull(`/api/profile/live?steamId=${encodeURIComponent(steamId)}`)
+            fetchJsonOrNull(`/api/profile/live?steamId=${encodeURIComponent(steamId)}`),
+            getEarliestTrackedDate(steamId)
         ]);
 
         const periodStats = Array.isArray(rows) ? aggregatePeriod(rows) : null;
@@ -1117,7 +1165,8 @@ document.addEventListener('DOMContentLoaded', () => {
             profile,
             alltime: playtimeInsights,
             currentStreakDays: Number(activityInsights?.currentStreakDays) || 0,
-            previousStats
+            previousStats,
+            trackedSinceDate
         });
         renderProgressBars();
         applyTheme(themeSelect.value);
