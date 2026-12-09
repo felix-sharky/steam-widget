@@ -290,9 +290,17 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     };
 
-    const bigNumberBlock = (value, unit) => `
-        <div class="wrapped-big-number">${escapeHtml(value)}</div>
+    // mode: 'up' counts up from 0 (total playtime, showing up, dedication — numbers you earned
+    // steadily over the period). 'random' flickers through random digits before landing on the
+    // real value, like a slot-machine reveal (game rotation, peak day — the "which number did
+    // you get" stats). Animated client-side by animateCounters() once the slide is in the DOM.
+    const bigNumberBlock = (value, unit, mode) => {
+        const target = Number(value);
+        const animated = mode && Number.isFinite(target);
+        return `
+        <div class="wrapped-big-number"${animated ? ` data-count="${mode}" data-count-target="${target}"` : ''}>${animated ? '0' : escapeHtml(value)}</div>
         <div class="wrapped-eyebrow" style="margin-top:-18px;">${escapeHtml(unit)}</div>`;
+    };
 
     // A small "vs last {noun}" pill comparing a numeric stat (minutes, a game count, a day count,
     // ...) against the same stat from the immediately-preceding period. `previous` is null when
@@ -399,7 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">timer</span></span>
                 <span class="wrapped-eyebrow">Total playtime · ${escapeHtml(period.label)}</span>
-                ${bigNumberBlock(hours, 'HOURS')}
+                ${bigNumberBlock(hours, 'HOURS', 'up')}
                 <p class="wrapped-caption">That's ${fmtDuration(hours, minutes)} across your library this ${escapeHtml(period.noun)}.</p>
                 ${subcaption ? `<p class="wrapped-subcaption">${subcaption}</p>` : ''}
                 ${trendChip(periodStats.totalMinutes, previousStats ? previousStats.totalMinutes : null, period.noun)}
@@ -413,7 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">emoji_events</span></span>
                 <span class="wrapped-eyebrow">Most played game</span>
-                <h2 class="wrapped-headline">${escapeHtml(periodStats.topGame.name)}</h2>
+                <h2 class="wrapped-headline" data-type-text="${escapeHtml(periodStats.topGame.name)}"></h2>
                 <p class="wrapped-caption">${duration} this ${escapeHtml(period.noun)} — your undisputed #1.</p>
             </div>
             ${footerBrand()}`;
@@ -425,7 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">sports_esports</span></span>
                 <span class="wrapped-eyebrow">Game rotation</span>
-                ${bigNumberBlock(count, count === 1 ? 'GAME' : 'GAMES')}
+                ${bigNumberBlock(count, count === 1 ? 'GAME' : 'GAMES', 'random')}
                 <p class="wrapped-caption">different games kept you busy ${period.noun === 'week' ? 'this week' : `in ${escapeHtml(period.label)}`}.</p>
                 ${trendChip(count, previousStats ? previousStats.uniqueGames : null, period.noun)}
             </div>
@@ -438,7 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">event_available</span></span>
                 <span class="wrapped-eyebrow">Showing up</span>
-                ${bigNumberBlock(days, days === 1 ? 'DAY ACTIVE' : 'DAYS ACTIVE')}
+                ${bigNumberBlock(days, days === 1 ? 'DAY ACTIVE' : 'DAYS ACTIVE', 'up')}
                 <p class="wrapped-caption">out of ${period.periodDays} days in ${escapeHtml(period.label)} — that's ${Math.round((days / period.periodDays) * 100)}% of the ${escapeHtml(period.noun)}.</p>
                 ${trendChip(days, previousStats ? previousStats.activeDays : null, period.noun)}
             </div>
@@ -455,7 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">local_fire_department</span></span>
                 <span class="wrapped-eyebrow">Dedication</span>
-                ${bigNumberBlock(days, 'DAY STREAK')}
+                ${bigNumberBlock(days, 'DAY STREAK', 'up')}
                 <p class="wrapped-caption">Your longest run in ${escapeHtml(period.label)}${range ? ` · ${range}` : ''}.</p>
                 ${subcaption ? `<p class="wrapped-subcaption">${subcaption}</p>` : ''}
             </div>
@@ -470,7 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="wrapped-slide-inner">
                 <span class="wrapped-icon-badge"><span class="material-symbols-outlined">star</span></span>
                 <span class="wrapped-eyebrow">Peak day</span>
-                ${bigNumberBlock(value, unit)}
+                ${bigNumberBlock(value, unit, 'random')}
                 <p class="wrapped-caption">played in a single day on ${periodStats.peakDay.date} — your most intense session of ${escapeHtml(period.label)}.</p>
             </div>
             ${footerBrand()}`;
@@ -588,6 +596,130 @@ document.addEventListener('DOMContentLoaded', () => {
         tick();
     };
 
+    // ── Big-number counters ──────────────────────────────────────────────────
+    // Reads data-count/data-count-target left by bigNumberBlock() and animates the number
+    // into place once its slide is in the DOM — a count-up for numbers you earned steadily
+    // over the period, a slot-machine-style random flicker for the "which number did you get"
+    // stats, both landing exactly on the real value either way.
+
+    const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // The little "landed" pop that acknowledges the number has arrived. Driven by the Web
+    // Animations API rather than a toggled CSS class: forcing a synchronous reflow (the usual
+    // class-restart trick) on the same frame the text content changes made the gradient-clipped
+    // number (background-clip: text) flash fully invisible for a frame on some renderers.
+    // el.animate() sidesteps that entirely — no reflow, no class, just the transform.
+    const popCounter = (el) => {
+        if (prefersReducedMotion() || typeof el.animate !== 'function') return;
+        el.animate(
+            [
+                { transform: 'scale(1)', offset: 0 },
+                { transform: 'scale(1.18)', offset: 0.2 },
+                { transform: 'scale(1)', offset: 1 }
+            ],
+            { duration: 420, easing: 'ease-out' }
+        );
+    };
+
+    const animateCountUp = (el, target, duration = 1100) => {
+        if (target <= 0 || prefersReducedMotion()) {
+            el.textContent = String(target);
+            return;
+        }
+        const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+        const start = performance.now();
+        // The pop fires a touch before the count actually lands (not at progress 1) so the
+        // two feel like one landing gesture instead of a number stopping, then a pop after.
+        let popped = false;
+        const step = (now) => {
+            const progress = Math.min(1, (now - start) / duration);
+            el.textContent = String(Math.round(easeOutCubic(progress) * target));
+            if (!popped && progress >= 0.92) {
+                popped = true;
+                popCounter(el);
+            }
+            if (progress < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    };
+
+    const animateRandomCounter = (el, target, duration = 900) => {
+        if (target <= 0 || prefersReducedMotion()) {
+            el.textContent = String(target);
+            return;
+        }
+        const digits = String(target).length;
+        const randomDigits = () => String(Math.floor(Math.random() * 10 ** digits)).padStart(digits, '0');
+        const start = performance.now();
+        // The pop fires a touch before the reel actually lands (not at progress 1) so the
+        // two feel like one landing gesture instead of a number stopping, then a pop after.
+        let popped = false;
+        const tick = () => {
+            const progress = Math.min(1, (performance.now() - start) / duration);
+            if (progress >= 1) {
+                el.textContent = String(target);
+                if (!popped) popCounter(el);
+                return;
+            }
+            el.textContent = randomDigits();
+            if (!popped && progress >= 0.92) {
+                popped = true;
+                popCounter(el);
+            }
+            // The flicker itself slows down as it approaches landing, not just stops abruptly —
+            // reads as a reel settling rather than a timer cutting off.
+            setTimeout(() => requestAnimationFrame(tick), 40 + progress * 160);
+        };
+        requestAnimationFrame(tick);
+    };
+
+    const animateCounters = (container) => {
+        container.querySelectorAll('[data-count]').forEach((el) => {
+            const target = Number(el.dataset.countTarget);
+            if (!Number.isFinite(target)) return;
+            if (el.dataset.count === 'random') animateRandomCounter(el, target);
+            else animateCountUp(el, target);
+        });
+    };
+
+    // Types the most-played-game name out letter by letter with a blinking caret — the one
+    // slide where the reveal is the name itself, not a number, so it earns its own gesture
+    // rather than reusing the counter treatment.
+    const animateTyping = (el) => {
+        const text = el.dataset.typeText || '';
+        if (!text) return;
+        if (prefersReducedMotion()) {
+            el.textContent = text;
+            return;
+        }
+        el.textContent = '';
+        const cursor = document.createElement('span');
+        cursor.className = 'wrapped-type-cursor';
+        el.appendChild(cursor);
+        let i = 0;
+        const typeNext = () => {
+            if (i >= text.length) {
+                setTimeout(() => cursor.classList.add('wrapped-type-cursor-done'), 420);
+                return;
+            }
+            cursor.insertAdjacentText('beforebegin', text[i]);
+            const typedChar = text[i];
+            i += 1;
+            // An uneven pace — a longer beat after a space or punctuation — reads as a hand
+            // typing rather than a progress bar ticking at a fixed rate.
+            const delay = /[\s:–-]/.test(typedChar) ? 130 : 32 + Math.random() * 42;
+            setTimeout(typeNext, delay);
+        };
+        // Starts in step with the headline's own CSS entrance (the nth-child(3) wrappedPopIn
+        // delay in wrapped.css) so the caret doesn't appear to type into thin air before the
+        // element has faded/popped into view.
+        setTimeout(typeNext, 260);
+    };
+
+    const animateTypedHeadlines = (container) => {
+        container.querySelectorAll('[data-type-text]').forEach(animateTyping);
+    };
+
     // direction: 'next' | 'prev' | null — picks which way the new slide arrives from,
     // so moving through the story reads as travel along a line rather than a plain swap.
     const SLIDE_ENTER_CLASSES = ['wrapped-enter-next', 'wrapped-enter-prev', 'wrapped-enter-initial'];
@@ -622,6 +754,8 @@ document.addEventListener('DOMContentLoaded', () => {
         slideContent.classList.remove(...SLIDE_ENTER_CLASSES);
         void slideContent.offsetWidth;
         slideContent.innerHTML = slides[currentIndex].render();
+        animateCounters(slideContent);
+        animateTypedHeadlines(slideContent);
         slideContent.classList.add(
             direction === 'next' ? 'wrapped-enter-next'
                 : direction === 'prev' ? 'wrapped-enter-prev'
@@ -729,17 +863,53 @@ document.addEventListener('DOMContentLoaded', () => {
         fullscreenBtn.title = label;
     };
 
+    // iOS Safari famously ignores `overflow: hidden` on html/body as a scroll lock — the
+    // background keeps rubber-banding underneath the fixed overlay. Pinning body itself at a
+    // negative offset is the standard workaround, and it also makes exiting restore the exact
+    // scroll position instead of jumping back to the top.
+    let fullscreenScrollY = 0;
+
+    const lockBodyScroll = () => {
+        fullscreenScrollY = window.scrollY;
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${fullscreenScrollY}px`;
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+    };
+
+    const unlockBodyScroll = () => {
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.left = '';
+        document.body.style.right = '';
+        window.scrollTo(0, fullscreenScrollY);
+    };
+
+    // Tracks whether the native Fullscreen API actually took over (as opposed to merely
+    // being attempted) — iOS Safari exposes Element.requestFullscreen on a plain element in
+    // some versions, but then denies or immediately revokes it, which can still dispatch a
+    // fullscreenchange event. Without this flag that event would make the listener below tear
+    // the CSS-only fallback straight back down, a frame after it appeared — exactly the
+    // "fullscreen flashes and reverts" bug this exists to prevent.
+    let nativeFullscreenActive = false;
+
     const enterFullscreen = async () => {
         isFullscreenActive = true;
         wrappedSection.classList.add('wrapped-fullscreen');
         document.documentElement.classList.add('wrapped-fullscreen-lock');
+        lockBodyScroll();
         syncFullscreenIcon();
         updateStageScale();
         const target = scaler.parentElement;
         try {
-            if (target.requestFullscreen) await target.requestFullscreen();
+            if (target.requestFullscreen) {
+                await target.requestFullscreen();
+                nativeFullscreenActive = true;
+            }
         } catch (e) {
-            // Unsupported or blocked — the CSS overlay above already delivers fullscreen.
+            // Unsupported, blocked, or denied (common on iOS Safari for a non-<video>
+            // element) — the CSS overlay above already delivers fullscreen regardless.
+            nativeFullscreenActive = false;
         }
     };
 
@@ -747,20 +917,23 @@ document.addEventListener('DOMContentLoaded', () => {
         isFullscreenActive = false;
         wrappedSection.classList.remove('wrapped-fullscreen');
         document.documentElement.classList.remove('wrapped-fullscreen-lock');
+        unlockBodyScroll();
         syncFullscreenIcon();
         updateStageScale();
-        if (document.fullscreenElement) {
+        if (nativeFullscreenActive && document.fullscreenElement) {
             try { await document.exitFullscreen(); } catch (e) { /* ignore */ }
         }
+        nativeFullscreenActive = false;
     };
 
     fullscreenBtn.addEventListener('click', () => {
         if (isFullscreenActive) exitFullscreen(); else enterFullscreen();
     });
 
-    // Keeps state in sync when the browser exits native fullscreen on its own (Esc, F11, swipe).
+    // Keeps state in sync when the browser exits native fullscreen on its own (Esc, F11,
+    // swipe) — but only when we were actually relying on it; see nativeFullscreenActive above.
     document.addEventListener('fullscreenchange', () => {
-        if (!document.fullscreenElement && isFullscreenActive) exitFullscreen();
+        if (nativeFullscreenActive && !document.fullscreenElement && isFullscreenActive) exitFullscreen();
     });
 
     // ── Export (download / share) ────────────────────────────────────────────
@@ -799,6 +972,16 @@ document.addEventListener('DOMContentLoaded', () => {
         // on the exported element so the downloaded/shared PNG still carries the theme.
         const prevBackground = slideContent.style.background;
         slideContent.style.background = getComputedStyle(scaler).backgroundImage;
+        // A download/share tapped mid-animation shouldn't capture a half-counted or
+        // still-flickering number — snap any big-number counter straight to its real value.
+        slideContent.querySelectorAll('[data-count]').forEach((el) => {
+            el.textContent = el.dataset.countTarget;
+        });
+        // Same idea for a still-typing headline — capture should show the finished name, not
+        // a half-typed one with a mid-blink caret.
+        slideContent.querySelectorAll('[data-type-text]').forEach((el) => {
+            el.textContent = el.dataset.typeText;
+        });
         await waitForImages(slideContent);
         // A plain timeout (not requestAnimationFrame) so this can't stall if the tab is
         // backgrounded/throttled right as the user taps download/share.

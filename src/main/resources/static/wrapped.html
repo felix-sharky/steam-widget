@@ -41,6 +41,14 @@
     </script>
     <link rel="icon" type="image/png" href="/img/logo.png"/>
     <link rel="apple-touch-icon" href="/img/logo.png"/>
+    <!-- Lets "Add to Home Screen" launch Wrapped as its own standalone app with no Safari
+         chrome at all — the only way to get a truly full-screen experience on iOS Safari,
+         which blocks the Fullscreen API for anything but a <video> element in a normal tab. -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Steam Wrapped">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script src="/js/tailwind-theme-badge.js"></script>
     <link href="https://fonts.bunny.net/css?family=barlow-condensed:600,700,800|public-sans:400,500,600,700|ibm-plex-mono:500,600&display=swap" rel="stylesheet" crossorigin="anonymous">
@@ -206,18 +214,18 @@
         <div class="wrapped-controls-bar" id="wrappedControlsBar">
             <button type="button" id="wrappedRestartBtn"
                     class="badge-btn-secondary px-5 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 flex items-center gap-2">
-                <span class="material-symbols-outlined text-base">replay</span> Restart
+                <span class="material-symbols-outlined text-base">replay</span> <span class="wrapped-btn-label">Restart</span>
             </button>
             <button type="button" id="wrappedDownloadBtn" data-umami-event="button_download_wrapped_slide"
-                    class="badge-btn-primary px-5 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 flex items-center gap-2">
-                <span class="material-symbols-outlined text-base">download</span> Download this slide
+                    class="badge-btn-secondary px-5 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 flex items-center gap-2">
+                <span class="material-symbols-outlined text-base">download</span> <span class="wrapped-btn-label">Download this slide</span>
             </button>
             <button type="button" id="wrappedShareBtn" data-umami-event="button_share_wrapped_slide"
-                    class="badge-btn-secondary px-5 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 flex items-center gap-2">
-                <span class="material-symbols-outlined text-base">ios_share</span> Share to Instagram
+                    class="badge-btn-primary px-5 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 flex items-center gap-2">
+                <span class="material-symbols-outlined text-base">ios_share</span> <span class="wrapped-btn-label">Share</span>
             </button>
         </div>
-        <p class="text-center text-on-surface-variant text-xs max-w-xl mx-auto">Downloads a 1080×1920 PNG of the slide currently showing — sized for Instagram/TikTok/Snapchat Stories. Use the theme picker above and regenerate to try a different look.</p>
+        <p class="wrapped-controls-hint text-center text-on-surface-variant text-xs max-w-xl mx-auto">Downloads a 1080×1920 PNG of the slide currently showing — sized for Instagram/TikTok/Snapchat Stories. Use the theme picker above and regenerate to try a different look.</p>
     </section>
 </main>
 

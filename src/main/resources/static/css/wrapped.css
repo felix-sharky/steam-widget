@@ -205,6 +205,9 @@
     .wrapped-slide-exit.wrapped-exit-prev {
         animation: wrappedFadeOnly 180ms ease-out reverse both;
     }
+    .wrapped-type-cursor {
+        display: none;
+    }
 }
 
 .wrapped-slide-inner {
@@ -236,6 +239,30 @@
     letter-spacing: -0.02em;
 }
 
+/* The caret for the typed-out "most played game" headline (animateTyping() in wrapped.js).
+   Sized and baseline-aligned off the headline's own line-height rather than a fixed px value
+   so it still reads as a caret at the mobile font-size override below. */
+.wrapped-type-cursor {
+    display: inline-block;
+    width: 0.06em;
+    height: 0.86em;
+    margin-left: 0.03em;
+    transform: translateY(0.08em);
+    background: var(--w-accent, #c084fc);
+    animation: wrappedCursorBlink 900ms steps(1) infinite;
+}
+
+.wrapped-type-cursor-done {
+    animation: none;
+    opacity: 0;
+    transition: opacity 320ms ease-out;
+}
+
+@keyframes wrappedCursorBlink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+}
+
 .wrapped-big-number {
     font-size: 180px;
     line-height: 1;
@@ -246,6 +273,9 @@
     background-clip: text;
     -webkit-text-fill-color: transparent;
 }
+
+/* The counter-landing "pop" is driven by JS via the Web Animations API (popCounter() in
+   wrapped.js) rather than a CSS class — see that comment for why. */
 
 .wrapped-caption {
     font-size: 42px;
@@ -534,6 +564,12 @@ html.wrapped-fullscreen-lock body {
     padding: 0 24px;
 }
 
+/* The PNG-export explainer only makes sense in the regular page layout, not floating
+   over the immersive fullscreen story view. */
+.wrapped-fullscreen .wrapped-controls-hint {
+    display: none;
+}
+
 .wrapped-controls-bar {
     display: flex;
     flex-wrap: wrap;
@@ -546,4 +582,15 @@ html.wrapped-fullscreen-lock body {
     .wrapped-headline { font-size: 80px; }
     .wrapped-big-number { font-size: 150px; }
     .wrapped-caption { font-size: 36px; }
+
+    /* Three labeled buttons wrap or crowd each other on narrow screens — icons alone
+       keep the row compact and on one line. */
+    .wrapped-controls-bar button {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .wrapped-btn-label {
+        display: none;
+    }
 }
