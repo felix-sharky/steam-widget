@@ -184,9 +184,24 @@
                     Generate my Wrapped
                 </button>
             </div>
-            <p class="text-on-surface-variant text-xs">Needs play tracking enabled for this profile. Not tracking yet? <a class="text-primary hover:underline" href="/playing-stats.html">Turn it on here</a>.</p>
+            <p class="text-on-surface-variant text-xs">Needs play tracking enabled for this profile.</p>
         </form>
         <p id="wrappedMessage" class="hidden mt-4 text-sm"></p>
+    </div>
+
+    <!-- Activate Tracking — shown instead of the story when the profile hasn't turned
+         play tracking on yet; see the gate in wrapped.js. -->
+    <div class="glass-card p-stack-lg rounded-xl text-center" id="activateTrackingCard" hidden>
+        <div class="flex flex-col items-center gap-3 max-w-md mx-auto">
+            <span class="material-symbols-outlined text-primary text-4xl">toggle_off</span>
+            <h2 class="font-headline-sm text-headline-sm text-on-surface">Play tracking isn't on for this profile</h2>
+            <p class="text-on-surface-variant font-body-md">
+                Turn on daily Steam playtime tracking to unlock your Wrapped recap. Check back after a few days of play.
+            </p>
+            <a class="inline-block transition-transform duration-150 active:scale-95 mt-1" href="/steam/tracking/enable" data-umami-event="tracking_login_enable">
+                <img src="/img/steam_login-button_openid.png" alt="Login with Steam to enable tracking" class="h-10">
+            </a>
+        </div>
     </div>
 
     <!-- Story Stage -->

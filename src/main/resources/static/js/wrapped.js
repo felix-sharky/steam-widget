@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const themeSelect = document.getElementById('themeSelect');
     const wrappedMessage = document.getElementById('wrappedMessage');
     const wrappedSection = document.getElementById('wrappedSection');
+    const activateTrackingCard = document.getElementById('activateTrackingCard');
     const scaler = document.getElementById('wrappedScaler');
     const stage = document.getElementById('wrappedStage');
     const slideContent = document.getElementById('wrappedSlideContent');
@@ -1113,11 +1114,26 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        setMessage(`Loading your ${period.noun} in gaming…`);
-        wrappedMessage.classList.remove('hidden');
         wrappedSection.classList.add('hidden');
         storyActive = false;
         cancelTimer();
+        if (activateTrackingCard) activateTrackingCard.hidden = true;
+
+        // Wrapped only works with play tracking on; if it isn't, offer to enable it instead.
+        setMessage('Checking tracking status…');
+        wrappedMessage.classList.remove('hidden');
+        const trackingProfile = await fetchJsonOrNull(`/api/profile?steamId=${encodeURIComponent(steamId)}`);
+        if (!trackingProfile) {
+            setMessage('Could not check tracking status. Please try again.', true);
+            return;
+        }
+        if (!trackingProfile.tracking) {
+            wrappedMessage.classList.add('hidden');
+            if (activateTrackingCard) activateTrackingCard.hidden = false;
+            return;
+        }
+
+        setMessage(`Loading your ${period.noun} in gaming…`);
         currentPeriod = period;
 
         const previousRange = getPreviousPeriodRange(period, mode);
