@@ -1,0 +1,36 @@
+{
+  "name": "steam-widget",
+  "short_name": "steam-widget",
+  "description": "Generate Steam badges and widgets, track playing stats, and turn your Steam playtime into a shareable Wrapped-style recap.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#140a1f",
+  "theme_color": "#e07d26",
+  "icons": [
+    {
+      "src": "/img/logo.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/logo-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
