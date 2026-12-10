@@ -116,6 +116,10 @@
     let chordBus = null;
 
     const tick = () => {
+        if (ctx.state !== 'running' && !document.hidden) {
+            ctx.resume().catch(() => {});
+            return;
+        }
         while (nextTime < ctx.currentTime + SCHEDULE_AHEAD) {
             scheduleStep(step, nextTime);
             step = (step + 1) % (8 * CHORDS.length * 4);
@@ -166,6 +170,35 @@
         master.gain.linearRampToValueAtTime(value, now + seconds);
     };
 
+    // iOS Safari only lets audio start from inside a real user gesture (touchend/click, not
+    // pointerdown), and by default Web Audio is silenced by the ringer switch. So on the first
+    // gesture we create the context, play a silent buffer, mark the audio session as "playback",
+    // and loop a silent <audio> element (the reliable way to bypass the mute switch on iOS).
+    let silentEl = null;
+    const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+
+    const primeAudio = () => {
+        try {
+            if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        } catch (e) { /* unsupported */ }
+        if (!ctx) build();
+        if (ctx.state !== 'running') ctx.resume().catch(() => {});
+        try {
+            const buf = ctx.createBuffer(1, 1, 22050);
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            src.start(0);
+        } catch (e) { /* ignore */ }
+        if (!silentEl) {
+            silentEl = new Audio(SILENT_WAV);
+            silentEl.loop = true;
+            silentEl.setAttribute('playsinline', '');
+            silentEl.volume = 0.01;
+        }
+        silentEl.play().catch(() => {});
+    };
+
     const start = () => {
         if (running) return;
         running = true;
@@ -175,6 +208,7 @@
         timer = setInterval(tick, LOOKAHEAD_MS);
         // Autoplay policy: stays suspended until a user gesture; resumed by unlock() below.
         ctx.resume().catch(() => {});
+        if (silentEl && silentEl.paused) silentEl.play().catch(() => {});
         fadeTo(muted ? 0 : MASTER_GAIN);
         emit();
     };
@@ -185,6 +219,7 @@
         clearInterval(timer);
         timer = null;
         fadeTo(0, 0.6);
+        setTimeout(() => { if (!running && silentEl) silentEl.pause(); }, 700);
         emit();
     };
 
@@ -198,11 +233,16 @@
         emit();
     };
 
-    // Browsers block audio until a gesture; the first tap/click anywhere resumes it.
+    // Browsers block audio until a gesture; every tap/click primes (and resumes) the audio
+    // context until it is confirmed running. 'touchend'/'click' are what iOS accepts.
+    const GESTURES = ['touchend', 'click', 'pointerup', 'keydown'];
     const unlock = () => {
-        if (running && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+        primeAudio();
+        if (ctx && ctx.state === 'running' && (!silentEl || !silentEl.paused)) {
+            GESTURES.forEach((evt) => window.removeEventListener(evt, unlock, true));
+        }
     };
-    ['pointerdown', 'keydown'].forEach((evt) => window.addEventListener(evt, unlock, { passive: true }));
+    GESTURES.forEach((evt) => window.addEventListener(evt, unlock, { capture: true, passive: true }));
 
     // Don't burn CPU/battery while the tab is in the background.
     document.addEventListener('visibilitychange', () => {
@@ -211,6 +251,7 @@
             ctx.suspend().catch(() => {});
         } else {
             ctx.resume().catch(() => {});
+            if (silentEl && silentEl.paused) silentEl.play().catch(() => {});
         }
     });
 
