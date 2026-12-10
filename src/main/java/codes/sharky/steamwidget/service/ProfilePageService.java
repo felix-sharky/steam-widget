@@ -71,6 +71,7 @@ public class ProfilePageService {
                 .map(game -> new GameSummary(
                         game.getName(),
                         gameIconUrl(game.getAppid(), game.getImgIconUrl(), game.getImgLogoUrl()),
+                        gameFallbackIconUrl(game.getAppid()),
                         formatMinutes(game.getPlaytimeForever())))
                 .toList();
 
@@ -79,6 +80,7 @@ public class ProfilePageService {
                 .map(game -> new GameSummary(
                         game.getName(),
                         gameIconUrl(game.getAppid(), game.getImgIconUrl(), game.getImgLogoUrl()),
+                        gameFallbackIconUrl(game.getAppid()),
                         formatMinutes(game.getPlaytime2weeks())))
                 .toList();
 
@@ -96,7 +98,16 @@ public class ProfilePageService {
 
     private static String gameIconUrl(Long appId, String iconUrl, String logoUrl) {
         String hash = (iconUrl == null || iconUrl.isBlank()) ? logoUrl : iconUrl;
+        if (hash == null || hash.isBlank()) {
+            // Steam sometimes returns no icon/logo hash at all (e.g. newer or delisted games).
+            return gameFallbackIconUrl(appId);
+        }
         return "https://media.steampowered.com/steamcommunity/public/images/apps/" + appId + "/" + hash + ".jpg";
+    }
+
+    /** Store header art; works for most apps even when the community icon hash is missing. */
+    private static String gameFallbackIconUrl(Long appId) {
+        return "https://cdn.cloudflare.steamstatic.com/steam/apps/" + appId + "/header.jpg";
     }
 
     private static String formatMinutes(Long minutes) {
