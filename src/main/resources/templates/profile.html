@@ -195,7 +195,7 @@
         </div>
         <div class="grid md:grid-cols-2 gap-3">
             <div class="game-row flex items-center gap-3 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant min-w-0" th:each="game : ${view.topGamesAllTime()}">
-                <img th:src="${game.iconUrl()}" th:attr="data-fallback=${game.fallbackIconUrl()}" alt="" width="32" height="32" class="w-8 h-8 rounded shrink-0 object-cover" loading="lazy" decoding="async" onerror="if(this.dataset.fallback&amp;&amp;this.src!==this.dataset.fallback){this.src=this.dataset.fallback}else{this.style.visibility='hidden'}"/>
+                <img th:src="${game.iconUrl()}" th:attr="data-fallback=${game.fallbackIconUrl()}" alt="" width="32" height="32" class="w-8 h-8 rounded shrink-0 object-cover" loading="lazy" decoding="async" onerror="if(this.dataset.fallback&amp;&amp;this.src!==this.dataset.fallback){this.src=this.dataset.fallback}else if(!this.src.endsWith('/img/game-placeholder.svg')){this.src='/img/game-placeholder.svg'}"/>
                 <div class="min-w-0">
                     <div class="font-body-md text-on-surface font-semibold truncate" th:text="${game.name()}">Game</div>
                     <div class="font-label-sm text-label-sm text-on-surface-variant" th:text="${game.playtimeFormatted()}">0h 0m</div>
@@ -211,7 +211,7 @@
         </div>
         <div class="grid md:grid-cols-2 gap-3">
             <div class="game-row flex items-center gap-3 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant min-w-0" th:each="game : ${view.topGamesRecent()}">
-                <img th:src="${game.iconUrl()}" th:attr="data-fallback=${game.fallbackIconUrl()}" alt="" width="32" height="32" class="w-8 h-8 rounded shrink-0 object-cover" loading="lazy" decoding="async" onerror="if(this.dataset.fallback&amp;&amp;this.src!==this.dataset.fallback){this.src=this.dataset.fallback}else{this.style.visibility='hidden'}"/>
+                <img th:src="${game.iconUrl()}" th:attr="data-fallback=${game.fallbackIconUrl()}" alt="" width="32" height="32" class="w-8 h-8 rounded shrink-0 object-cover" loading="lazy" decoding="async" onerror="if(this.dataset.fallback&amp;&amp;this.src!==this.dataset.fallback){this.src=this.dataset.fallback}else if(!this.src.endsWith('/img/game-placeholder.svg')){this.src='/img/game-placeholder.svg'}"/>
                 <div class="min-w-0">
                     <div class="font-body-md text-on-surface font-semibold truncate" th:text="${game.name()}">Game</div>
                     <div class="font-label-sm text-label-sm text-on-surface-variant" th:text="${game.playtimeFormatted()}">0h 0m</div>
