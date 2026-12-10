@@ -1117,6 +1117,7 @@ document.addEventListener('DOMContentLoaded', () => {
         wrappedSection.classList.add('hidden');
         storyActive = false;
         cancelTimer();
+        window.WrappedMusic?.stop();
         if (activateTrackingCard) activateTrackingCard.hidden = true;
 
         // Wrapped only works with play tracking on; if it isn't, offer to enable it instead.
@@ -1192,7 +1193,28 @@ document.addEventListener('DOMContentLoaded', () => {
         updateStageScale();
         storyActive = true;
         showSlide(0);
+        window.WrappedMusic?.start();
     };
+
+    // Background lo-fi music toggle (see wrapped-music.js). Lives in the controls bar, not the
+    // stage, so it never ends up in the exported slide images.
+    const musicBtn = document.getElementById('wrappedMusicBtn');
+    const musicIcon = document.getElementById('wrappedMusicIcon');
+    const musicLabel = document.getElementById('wrappedMusicLabel');
+    const music = window.WrappedMusic;
+    if (musicBtn && music) {
+        const renderMusicBtn = () => {
+            const muted = music.isMuted();
+            musicIcon.textContent = muted ? 'music_off' : 'music_note';
+            musicLabel.textContent = muted ? 'Music off' : 'Music on';
+            musicBtn.setAttribute('aria-pressed', String(!muted));
+        };
+        music.onChange(renderMusicBtn);
+        musicBtn.addEventListener('click', () => music.toggle());
+        renderMusicBtn();
+    } else if (musicBtn) {
+        musicBtn.classList.add('hidden');
+    }
 
     themeSelect.addEventListener('change', () => {
         applyTheme(themeSelect.value);
