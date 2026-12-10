@@ -11,6 +11,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const wrappedMessage = document.getElementById('wrappedMessage');
     const wrappedSection = document.getElementById('wrappedSection');
     const activateTrackingCard = document.getElementById('activateTrackingCard');
+    const startScreen = document.getElementById('wrappedStartScreen');
+    const startBtn = document.getElementById('wrappedStartBtn');
+    const startTitle = document.getElementById('wrappedStartTitle');
+    const startAvatar = document.getElementById('wrappedStartAvatar');
     const scaler = document.getElementById('wrappedScaler');
     const stage = document.getElementById('wrappedStage');
     const slideContent = document.getElementById('wrappedSlideContent');
@@ -1118,6 +1122,7 @@ document.addEventListener('DOMContentLoaded', () => {
         storyActive = false;
         cancelTimer();
         window.WrappedMusic?.stop();
+        if (startScreen) startScreen.hidden = true;
         if (activateTrackingCard) activateTrackingCard.hidden = true;
 
         // Wrapped only works with play tracking on; if it isn't, offer to enable it instead.
@@ -1191,10 +1196,31 @@ document.addEventListener('DOMContentLoaded', () => {
         wrappedMessage.classList.add('hidden');
         wrappedSection.classList.remove('hidden');
         updateStageScale();
+        // Don't auto-play: show the start screen and wait for the user to tap Play. That tap is
+        // also the user gesture browsers (iOS Safari especially) require before audio can start.
+        storyActive = false;
+        if (startTitle) startTitle.textContent = `Your Wrapped for ${period.label} is ready`;
+        if (startAvatar) {
+            if (profile?.avatarUrl) {
+                startAvatar.src = profile.avatarUrl;
+                startAvatar.hidden = false;
+            } else {
+                startAvatar.hidden = true;
+            }
+        }
+        if (startScreen) startScreen.hidden = false;
+        startBtn?.focus({ preventScroll: true });
+    };
+
+    const startStory = () => {
+        if (!startScreen || startScreen.hidden) return;
+        startScreen.hidden = true;
         storyActive = true;
         showSlide(0);
         window.WrappedMusic?.start();
     };
+
+    startBtn?.addEventListener('click', startStory);
 
     // Background lo-fi music toggle (see wrapped-music.js). Lives in the controls bar, not the
     // stage, so it never ends up in the exported slide images.

@@ -594,3 +594,90 @@ html.wrapped-fullscreen-lock body {
         display: none;
     }
 }
+
+/* ── Start screen ─────────────────────────────────────────────────────────
+   Overlays the scaler (which is sized to the scaled stage), so it uses real px/%
+   rather than stage-space units. */
+.wrapped-start-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.wrapped-start-screen[hidden] {
+    display: none;
+}
+
+.wrapped-start-avatar {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.wrapped-start-eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
+.wrapped-start-title {
+    font-size: clamp(24px, 7vw, 34px);
+    font-weight: 800;
+    line-height: 1.15;
+    max-width: 16ch;
+}
+
+.wrapped-start-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 14px 32px;
+    border: none;
+    border-radius: 999px;
+    background: #fff;
+    color: #140a1f;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    transition: transform 150ms ease;
+}
+
+.wrapped-start-btn:hover {
+    transform: scale(1.04);
+}
+
+.wrapped-start-btn:active {
+    transform: scale(0.95);
+}
+
+.wrapped-start-btn:focus-visible {
+    outline: 3px solid var(--w-accent, #c084fc);
+    outline-offset: 3px;
+}
+
+.wrapped-start-btn .material-symbols-outlined {
+    font-size: 28px;
+}
+
+.wrapped-start-hint {
+    font-size: 12px;
+    opacity: 0.7;
+}

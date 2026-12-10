@@ -221,6 +221,17 @@
                     <div class="wrapped-tap-zone right" id="wrappedTapNext" aria-label="Next slide" role="button"></div>
                     <div class="wrapped-slide-nav-hint">Tap to navigate</div>
                 </div>
+                <!-- Start screen — sits over the stage (not inside it, so it never ends up in
+                     exported slides) until the user taps Play; see startStory() in wrapped.js. -->
+                <div class="wrapped-start-screen" id="wrappedStartScreen" hidden>
+                    <img id="wrappedStartAvatar" class="wrapped-start-avatar" alt="" hidden>
+                    <span class="wrapped-start-eyebrow">Steam Wrapped</span>
+                    <h2 class="wrapped-start-title" id="wrappedStartTitle">Your Wrapped is ready</h2>
+                    <button type="button" id="wrappedStartBtn" data-umami-event="button_play_wrapped" class="wrapped-start-btn">
+                        <span class="material-symbols-outlined">play_arrow</span> Play now
+                    </button>
+                    <span class="wrapped-start-hint">Sound on for the full vibe 🎧</span>
+                </div>
             </div>
         </div>
 
