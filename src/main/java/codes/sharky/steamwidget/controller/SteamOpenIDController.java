@@ -1,6 +1,7 @@
 package codes.sharky.steamwidget.controller;
 
 import codes.sharky.steamwidget.component.SteamOpenID;
+import codes.sharky.steamwidget.service.AppAuthService;
 import codes.sharky.steamwidget.service.ProfileService;
 import codes.sharky.steamwidget.service.SessionAttributes;
 import jakarta.servlet.http.Cookie;
@@ -12,7 +13,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.io.IOException;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Controller handling Steam OpenID login and callback flows.
@@ -25,10 +28,15 @@ public class SteamOpenIDController {
 
     private final SteamOpenID steamOpenID;
     private final ProfileService profileService;
+    private final AppAuthService appAuthService;
 
-    public SteamOpenIDController(SteamOpenID steamOpenID, ProfileService profileService) {
+    /** Deep links the native apps may be sent back to; anything else is refused. */
+    private static final Set<String> ALLOWED_APP_REDIRECTS = Set.of("steamwidget://auth");
+
+    public SteamOpenIDController(SteamOpenID steamOpenID, ProfileService profileService, AppAuthService appAuthService) {
         this.steamOpenID = steamOpenID;
         this.profileService = profileService;
+        this.appAuthService = appAuthService;
     }
 
     /**
@@ -38,7 +46,18 @@ public class SteamOpenIDController {
      */
     @GetMapping("/steam/login")
     public void loginRedirect(@RequestParam(required = false) String returnTo,
-                               HttpServletRequest request, HttpServletResponse httpServletResponse) {
+                               @RequestParam(required = false) String app,
+                               @RequestParam(required = false) String redirect,
+                               HttpServletRequest request, HttpServletResponse httpServletResponse) throws IOException {
+        if (app != null) {
+            // Native app login: the result goes back through an allow-listed deep link, never to an arbitrary URL.
+            if (redirect == null || !ALLOWED_APP_REDIRECTS.contains(redirect)) {
+                httpServletResponse.sendError(HttpServletResponse.SC_BAD_REQUEST, "redirect not allowed");
+                return;
+            }
+            request.getSession(true).setAttribute(SessionAttributes.APP_LOGIN_REDIRECT, redirect);
+        }
+
         String baseUrl = ServletUriComponentsBuilder.fromRequestUri(request)
                 .replacePath(null)
                 .build()
@@ -67,6 +86,19 @@ public class SteamOpenIDController {
                 .toUriString();
 
         String steamId64 = steamOpenID.verify(request.getRequestURL().toString(), request.getParameterMap());
+
+        HttpSession pending = request.getSession(false);
+        Object appRedirect = pending == null ? null : pending.getAttribute(SessionAttributes.APP_LOGIN_REDIRECT);
+        if (appRedirect != null) {
+            // Native app login: hand back a one-time code instead of establishing a cookie session.
+            pending.removeAttribute(SessionAttributes.APP_LOGIN_REDIRECT);
+            String target = appRedirect.toString();
+            httpServletResponse.setHeader("Location", steamId64 == null
+                    ? target + "?error=login_failed"
+                    : target + "?code=" + appAuthService.issueCode(steamId64));
+            httpServletResponse.setStatus(302);
+            return;
+        }
 
         if (steamId64 == null) {
             httpServletResponse.setHeader("Location", baseUrl);

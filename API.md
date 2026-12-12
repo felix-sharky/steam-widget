@@ -194,6 +194,56 @@ Examples:
 
 ---
 
+## Native App Auth & Push
+
+Endpoints used by the iOS/Android apps. The web session flow is unchanged.
+
+### `GET /steam/login?app=1&redirect=steamwidget://auth`
+
+Starts Steam OpenID login for a native app. `redirect` must be `steamwidget://auth` (anything else returns `400`). After Steam verifies the user the browser is sent to `steamwidget://auth?code=<one-time-code>` (or `?error=login_failed`). No cookie session is created.
+
+### `POST /api/session/token`
+
+Exchanges the one-time code (valid 2 minutes, single use) for a bearer token.
+
+```json
+{ "code": "…" }
+```
+
+Response `200`: `{ "token": "…", "steamId": "7656…", "expiresAt": "2027-03-12T10:00:00Z" }` (tokens last 90 days). `401` for an unknown, used or expired code.
+
+Authenticated endpoints accept `Authorization: Bearer <token>` in place of the session cookie (`GET /api/session/me`, `/api/push/*`).
+
+### `DELETE /api/session/token`
+
+Revokes the bearer token sent in the `Authorization` header. Response `204`.
+
+### `POST /api/push/register`
+
+Registers a device for push notifications (requires sign-in).
+
+```json
+{ "expoPushToken": "ExponentPushToken[…]", "platform": "ios" }
+```
+
+`platform` is `ios` or `android`. Response `204`; `400` for a malformed token or platform; `401` when signed out. A new device inherits the account's current notification preferences (all off for a first device).
+
+### `DELETE /api/push/register?token=<expoPushToken>`
+
+Unregisters one of the caller's devices. Response `204`, or `404` if it is not theirs.
+
+### `GET /api/push/prefs` · `PUT /api/push/prefs`
+
+Per-account notification opt-ins, applied to every device. All default to `false`.
+
+```json
+{ "streakAtRisk": false, "streakMilestone": false, "nowPlaying": false, "wrappedReady": false, "weeklyRecap": false }
+```
+
+Scheduled sends (UTC): streak at risk 19:00 daily, streak milestone (7, 14, 30, 50, 100, 200, 365 days) 20:05 daily, weekly recap Sundays 18:00, Wrapped ready on 25 December 17:00. `nowPlaying` is stored but not yet sent.
+
+---
+
 ## Notes
 
 - Steam profiles must be public for reliable data.

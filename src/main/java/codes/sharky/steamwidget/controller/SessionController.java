@@ -1,9 +1,8 @@
 package codes.sharky.steamwidget.controller;
 
 import codes.sharky.steamwidget.model.SessionInfo;
-import codes.sharky.steamwidget.service.SessionAttributes;
+import codes.sharky.steamwidget.service.RequestIdentity;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,10 +16,8 @@ public class SessionController {
 
     @GetMapping("/api/session/me")
     public SessionInfo getCurrentSession(HttpServletRequest request) {
-        // getSession(false): never create a session just for an anonymous visitor checking
-        // whether they're logged in — every page load calls this endpoint.
-        HttpSession session = request.getSession(false);
-        String steamId = session == null ? null : (String) session.getAttribute(SessionAttributes.AUTHENTICATED_STEAM_ID);
-        return new SessionInfo(steamId);
+        // Never creates a session just for an anonymous visitor checking whether they're logged
+        // in — every page load calls this endpoint. Bearer tokens (native apps) count as well.
+        return new SessionInfo(RequestIdentity.steamId(request).orElse(null));
     }
 }
