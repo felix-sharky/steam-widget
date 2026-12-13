@@ -186,7 +186,7 @@
         <h3 class="font-headline-sm text-headline-sm text-on-surface">2.3 Playtime Tracking (Opt-in)</h3>
         <p>
             Playtime tracking is entirely <strong class="text-on-surface">opt-in</strong>. It is activated only
-            when you explicitly authenticate with Steam and choose to enable tracking. The following data is recorded
+            when you are signed in with your Steam account and explicitly turn tracking on and confirm it. The following data is recorded
             periodically for tracked profiles:
         </p>
         <div class="overflow-x-auto">
@@ -203,13 +203,29 @@
         </div>
         <p>
             Legal basis: <strong class="text-on-surface">consent</strong> — you may withdraw consent at any time
-            by disabling tracking on the <a href="/playing-stats.html">Playing Stats</a> page.
-            Disabling tracking stops all future data collection for your profile.
+            by turning tracking off on the <a href="/account.html">Account</a> or
+            <a href="/playing-stats.html">Playing Stats</a> page.
+            Turning tracking off stops all future data collection for your profile and deletes the play sessions
+            recorded so far.
+        </p>
+
+        <h3 class="font-headline-sm text-headline-sm text-on-surface">2.4 Your Account</h3>
+        <p>
+            Signing in creates a steam-widget account. It stores a random account ID, a display name taken from your
+            Steam profile, the sign-in methods linked to it (for Steam: your Steam64 ID), when they were linked and
+            last used, and a list of the browsers and app installations you are signed in on (a generic label such as
+            "Firefox on Windows", plus creation, last-use and expiry times). Sign-in secrets are only stored as
+            one-way hashes. Unused sign-ins expire after 90 days.
+        </p>
+        <p>
+            You can delete your account at any time on the <a href="/account.html">Account</a> page or in the app.
+            Deleting it removes the account, its sign-in methods and sign-ins, turns off play tracking and deletes
+            your tracking data.
         </p>
 
         <!-- 3. Cookies -->
         <h2 class="font-headline-md text-headline-md text-on-surface">3. Cookies &amp; Session Storage</h2>
-        <p>This service sets two cookies:</p>
+        <p>This service sets three cookies:</p>
         <div class="overflow-x-auto">
         <table>
             <thead><tr><th>Cookie</th><th>Purpose</th><th>Lifetime</th><th>Accessible from JS</th></tr></thead>
@@ -226,13 +242,19 @@
                     <td>Until session timeout</td>
                     <td>No (HttpOnly)</td>
                 </tr>
+                <tr>
+                    <td><code>sw_remember</code></td>
+                    <td>Keeps you signed in to your account after the session above times out. Holds a random secret that is replaced each time it is used and removed when you log out. Strictly functional — no tracking or profiling.</td>
+                    <td>90 days</td>
+                    <td>No (HttpOnly)</td>
+                </tr>
             </tbody>
         </table>
         </div>
         <p>
-            Both cookies are set with the <code>Secure</code> and <code>SameSite=Lax</code> flags.
+            All cookies are set with the <code>Secure</code> and <code>SameSite=Lax</code> flags.
             No advertising, analytics, or cross-site tracking cookies are set by this service.
-            You can clear either cookie at any time through your browser settings without losing any data.
+            You can clear any of them at any time through your browser settings without losing any data.
         </p>
         <p>
             Claiming a profile page creates a corresponding server-side session record in our database
