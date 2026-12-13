@@ -1,9 +1,12 @@
 package codes.sharky.steamwidget.controller;
 
 import codes.sharky.steamwidget.component.SteamOpenID;
+import codes.sharky.steamwidget.entity.Account;
+import codes.sharky.steamwidget.service.AccountService;
 import codes.sharky.steamwidget.service.AppAuthService;
 import codes.sharky.steamwidget.service.ProfileService;
 import codes.sharky.steamwidget.service.SessionAttributes;
+import codes.sharky.steamwidget.service.WebSignIn;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,10 +36,19 @@ public class SteamOpenIDController {
     /** Deep links the native apps may be sent back to; anything else is refused. */
     private static final Set<String> ALLOWED_APP_REDIRECTS = Set.of("steamwidget://auth");
 
-    public SteamOpenIDController(SteamOpenID steamOpenID, ProfileService profileService, AppAuthService appAuthService) {
+    /** Pages a plain web login may return to via {@code next}; anything else is ignored. */
+    static final Set<String> ALLOWED_NEXT_PAGES = Set.of("/account.html", "/playing-stats.html", "/wrapped.html");
+
+    private final AccountService accountService;
+    private final WebSignIn webSignIn;
+
+    public SteamOpenIDController(SteamOpenID steamOpenID, ProfileService profileService, AppAuthService appAuthService,
+                                 AccountService accountService, WebSignIn webSignIn) {
         this.steamOpenID = steamOpenID;
         this.profileService = profileService;
         this.appAuthService = appAuthService;
+        this.accountService = accountService;
+        this.webSignIn = webSignIn;
     }
 
     /**
@@ -46,6 +58,7 @@ public class SteamOpenIDController {
      */
     @GetMapping("/steam/login")
     public void loginRedirect(@RequestParam(required = false) String returnTo,
+                               @RequestParam(required = false) String next,
                                @RequestParam(required = false) String app,
                                @RequestParam(required = false) String redirect,
                                HttpServletRequest request, HttpServletResponse httpServletResponse) throws IOException {
@@ -65,6 +78,10 @@ public class SteamOpenIDController {
 
         if (returnTo != null && returnTo.matches("/u/\\d{17}")) {
             request.getSession(true).setAttribute(SessionAttributes.CLAIM_RETURN_TO, returnTo);
+        }
+
+        if (next != null && ALLOWED_NEXT_PAGES.contains(next)) {
+            request.getSession(true).setAttribute(SessionAttributes.LOGIN_NEXT, next);
         }
 
         httpServletResponse.setHeader("Location", steamOpenID.login(baseUrl + "/steam/login/callback"));
@@ -113,9 +130,9 @@ public class SteamOpenIDController {
         steamIdCookie.setAttribute("SameSite", "Lax");
         httpServletResponse.addCookie(steamIdCookie);
 
+        Account account = accountService.signInWithSteam(steamId64);
+        webSignIn.signIn(request, httpServletResponse, account.getId(), steamId64);
         HttpSession session = request.getSession(true);
-        request.changeSessionId();
-        session.setAttribute(SessionAttributes.AUTHENTICATED_STEAM_ID, steamId64);
 
         Object claimReturnTo = session.getAttribute(SessionAttributes.CLAIM_RETURN_TO);
         session.removeAttribute(SessionAttributes.CLAIM_RETURN_TO);
@@ -124,6 +141,14 @@ public class SteamOpenIDController {
         if (returnTo != null && returnTo.equals("/u/" + steamId64)) {
             profileService.claimProfile(steamId64);
             httpServletResponse.setHeader("Location", baseUrl + returnTo);
+            httpServletResponse.setStatus(302);
+            return;
+        }
+
+        Object loginNext = session.getAttribute(SessionAttributes.LOGIN_NEXT);
+        session.removeAttribute(SessionAttributes.LOGIN_NEXT);
+        if (loginNext != null && ALLOWED_NEXT_PAGES.contains(loginNext.toString())) {
+            httpServletResponse.setHeader("Location", baseUrl + loginNext);
             httpServletResponse.setStatus(302);
             return;
         }
@@ -138,10 +163,8 @@ public class SteamOpenIDController {
      */
     @GetMapping("/steam/logout")
     public void logout(HttpServletRequest request, HttpServletResponse httpServletResponse) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
+        // Also revokes the remember-me cookie, so the account stays signed out.
+        webSignIn.signOut(request, httpServletResponse);
 
         String baseUrl = ServletUriComponentsBuilder.fromRequestUri(request)
                 .replacePath(null)

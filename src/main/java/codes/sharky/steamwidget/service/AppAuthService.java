@@ -53,6 +53,17 @@ public class AppAuthService {
 
     /** Consumes a login code and, if it was valid and unused, returns a fresh bearer token. */
     public Optional<IssuedToken> exchange(String code) {
+        return consumeCode(code).map(steamId -> {
+            Instant now = clock.instant();
+            String token = newSecret();
+            Instant expiresAt = now.plus(TOKEN_TTL);
+            repository.save(new AppAuthToken(AppAuthToken.Type.TOKEN, hash(token), steamId, now, expiresAt));
+            return new IssuedToken(token, steamId, expiresAt);
+        });
+    }
+
+    /** Consumes a login code and returns the Steam ID it was issued for, if it was valid and unused. */
+    public Optional<String> consumeCode(String code) {
         if (code == null || code.isBlank()) {
             return Optional.empty();
         }
@@ -62,14 +73,15 @@ public class AppAuthService {
         }
         AppAuthToken codeRow = stored.get();
         repository.delete(codeRow); // single use, whether or not it turns out to be expired
-        Instant now = clock.instant();
-        if (!codeRow.getExpiresAt().isAfter(now)) {
+        if (!codeRow.getExpiresAt().isAfter(clock.instant())) {
             return Optional.empty();
         }
-        String token = newSecret();
-        Instant expiresAt = now.plus(TOKEN_TTL);
-        repository.save(new AppAuthToken(AppAuthToken.Type.TOKEN, hash(token), codeRow.getSteam64id(), now, expiresAt));
-        return Optional.of(new IssuedToken(token, codeRow.getSteam64id(), expiresAt));
+        return Optional.of(codeRow.getSteam64id());
+    }
+
+    /** Revokes every pre-account bearer token of a Steam ID (used when its account is deleted). */
+    public int revokeAllForSteamId(String steamId) {
+        return repository.revokeAllForSteamId(steamId, clock.instant());
     }
 
     /** Returns the Steam ID a bearer token belongs to, if it is known, unexpired and not revoked. */

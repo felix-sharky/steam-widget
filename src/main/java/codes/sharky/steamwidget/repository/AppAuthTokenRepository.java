@@ -19,6 +19,11 @@ public interface AppAuthTokenRepository extends JpaRepository<AppAuthToken, Long
 
     @Transactional
     @Modifying
+    @Query("update AppAuthToken t set t.revokedAt = :now where t.steam64id = :steamId and t.revokedAt is null")
+    int revokeAllForSteamId(@Param("steamId") String steamId, @Param("now") Instant now);
+
+    @Transactional
+    @Modifying
     @Query("delete from AppAuthToken t where t.expiresAt < :cutoff")
     int deleteExpiredBefore(@Param("cutoff") Instant cutoff);
 }
