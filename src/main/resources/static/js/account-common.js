@@ -71,6 +71,34 @@
         return (await response.json()).enabled;
     };
 
+    const ONLINE_COPY = {
+        true: {
+            title: 'Record your online status?',
+            message: 'Steam Widget checks every few minutes whether you are online on Steam and keeps that history for your stats. You can turn it off any time.',
+            confirmLabel: 'Turn on online status',
+            destructive: false
+        },
+        false: {
+            title: 'Stop online status tracking?',
+            message: "Recording stops now and your recorded online status history is deleted. This can't be undone.",
+            confirmLabel: 'Turn off and delete',
+            destructive: true
+        }
+    };
+
+    /** Asks for confirmation, then turns online status tracking on or off. Resolves the new state, or null. */
+    const toggleOnlineTracking = async (enabled) => {
+        if (!await confirmDialog(ONLINE_COPY[enabled])) return null;
+        const response = await fetch('/api/account/tracking/online', {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: json,
+            body: JSON.stringify({ enabled, confirmed: true })
+        });
+        if (!response.ok) throw new Error(`Online tracking change failed: ${response.status}`);
+        return (await response.json()).enabled;
+    };
+
     const pageSteamId = () => document.getElementById('steamId')?.value?.trim()
         || new URLSearchParams(window.location.search).get('steamId')?.trim()
         || null;
@@ -101,6 +129,6 @@
         });
     };
 
-    window.SteamWidgetAccount = { fetchMe, confirmDialog, toggleTracking, escapeHtml };
+    window.SteamWidgetAccount = { fetchMe, confirmDialog, toggleTracking, toggleOnlineTracking, escapeHtml };
     document.addEventListener('DOMContentLoaded', interceptTrackingLinks);
 })();

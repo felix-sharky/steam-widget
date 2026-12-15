@@ -59,6 +59,8 @@ Create embeddable Steam profile badges as PNG images — perfect for websites, R
 
 Enable tracking for a Steam profile via Steam OpenID login, then browse daily and monthly playtime history with interactive charts and filterable data tables.
 
+- Optional online status tracking (separate opt-in, needs play tracking): daily online time and last online time
+
 ### 📊 Playing Stats & Profile Insights
 
 Explore long-term playtime trends with monthly and daily breakdowns, plus three insight panels loaded automatically for every profile:

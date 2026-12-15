@@ -135,6 +135,19 @@
             </div>
         </div>
 
+        <!-- Online status tracking -->
+        <div id="onlineCard" class="data-card p-stack-lg rounded-xl space-y-4" hidden>
+            <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-primary text-2xl">wifi</span>
+                <h2 class="font-headline-sm text-headline-sm text-on-surface">Online status tracking</h2>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <p id="onlineText" class="text-on-surface-variant font-body-md max-w-xl"></p>
+                <button id="onlineToggle" type="button" role="switch" aria-checked="false"
+                        class="badge-btn-primary px-6 py-2 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"></button>
+            </div>
+        </div>
+
         <!-- Signed-in devices -->
         <div class="data-card p-stack-lg rounded-xl space-y-4">
             <div class="flex items-center gap-3">

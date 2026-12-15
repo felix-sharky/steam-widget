@@ -104,6 +104,17 @@ Examples:
 
 All insight endpoints require `steamid` (Steam64 ID) and return `404` if no data exists for the profile.
 
+### `GET /api/tracking/online/daily` · `GET /api/tracking/online/last-seen` — Online status
+
+Only for profiles that turned on online status tracking; `404` otherwise.
+
+| Param | Description |
+|---|---|
+| `steamid` | SteamID64 (required) |
+| `startDate`, `endDate` | `YYYY-MM-DD`, default the last 30 days (max range 366 days) |
+
+`daily` returns `[{ "date": "2026-12-14", "onlineMinutes": 187 }, …]`, one entry per day. `last-seen` returns `{ "lastOnline": "2026-12-14T21:05:00" }`.
+
 ### `GET /api/tracking/insights/activity` — Streaks & Activity
 
 | Field | Description |
@@ -246,6 +257,10 @@ Changes that delete something need explicit confirmation. Without it the answer 
 ### `GET /api/account/tracking` · `PUT /api/account/tracking`
 
 Play tracking for the account's Steam ID: `{ "steamId": "7656…", "enabled": true }`. `PUT` takes `{ "enabled": false, "confirmed": true }`. Without `"confirmed": true` the answer is `428`; asking for the current state is a no-op `200`. Turning tracking off deletes all recorded play data (the monthly, daily and insight aggregates are views over it). `409` `{ "error": "steam_not_linked" }` without a linked Steam account.
+
+### `GET /api/account/tracking/online` · `PUT /api/account/tracking/online`
+
+Online status tracking for the account's Steam ID: `{ "steamId": "7656…", "enabled": false, "available": true }`, where `available` is whether play tracking is on. `PUT` takes `{ "enabled": true, "confirmed": true }` with the same `428` confirmation (`enable_online_tracking` / `disable_online_tracking`) as above. Enabling while play tracking is off answers `409` `{ "error": "tracking_required" }`. Turning it off, or turning play tracking off, deletes the recorded status history.
 
 ### `GET /api/account/sessions` · `DELETE /api/account/sessions/{id}`
 
