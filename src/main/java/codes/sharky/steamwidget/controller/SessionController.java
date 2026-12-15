@@ -18,6 +18,7 @@ public class SessionController {
     public SessionInfo getCurrentSession(HttpServletRequest request) {
         // Never creates a session just for an anonymous visitor checking whether they're logged
         // in — every page load calls this endpoint. Bearer tokens (native apps) count as well.
-        return new SessionInfo(RequestIdentity.steamId(request).orElse(null));
+        return new SessionInfo(RequestIdentity.steamId(request).orElse(null),
+                RequestIdentity.accountId(request).map(Object::toString).orElse(null));
     }
 }

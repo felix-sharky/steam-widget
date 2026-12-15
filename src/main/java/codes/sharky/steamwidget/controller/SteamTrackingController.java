@@ -1,7 +1,7 @@
 package codes.sharky.steamwidget.controller;
 
 import codes.sharky.steamwidget.component.SteamOpenID;
-import codes.sharky.steamwidget.service.ProfileService;
+import codes.sharky.steamwidget.service.AccountService;
 import codes.sharky.steamwidget.service.SteamTrackerService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,15 +24,19 @@ public class SteamTrackingController {
 
     private final SteamTrackerService steamTrackerService;
 
+    private final AccountService accountService;
+
     /**
      * Creates the tracking controller with OpenID helper and tracking service dependencies.
      *
      * @param steamOpenID         component handling Steam OpenID login and verification
      * @param steamTrackerService service used to enable or disable gameplay tracking
+     * @param accountService      creates the account behind a verified Steam ID, like every Steam sign-in
      */
-    public SteamTrackingController(SteamOpenID steamOpenID, SteamTrackerService steamTrackerService) {
+    public SteamTrackingController(SteamOpenID steamOpenID, SteamTrackerService steamTrackerService, AccountService accountService) {
         this.steamOpenID = steamOpenID;
         this.steamTrackerService = steamTrackerService;
+        this.accountService = accountService;
     }
 
     /**
@@ -75,6 +79,7 @@ public class SteamTrackingController {
             return;
         }
 
+        accountService.findOrCreateForSteam(steamId64);
         addSteamIdCookie(httpServletResponse, request, steamId64);
 
         httpServletResponse.setHeader("Location", baseUrl + "/playing-stats.html?steamId=" + steamId64);
@@ -121,6 +126,7 @@ public class SteamTrackingController {
         }
 
         steamTrackerService.enableTracking(steamId64);
+        accountService.findOrCreateForSteam(steamId64);
         addSteamIdCookie(httpServletResponse, request, steamId64);
 
         httpServletResponse.setHeader("Location", baseUrl + "/playing-stats.html?steamId=" + steamId64);
@@ -167,6 +173,7 @@ public class SteamTrackingController {
         }
 
         steamTrackerService.disableTracking(steamId64);
+        accountService.findOrCreateForSteam(steamId64);
         addSteamIdCookie(httpServletResponse, request, steamId64);
 
         httpServletResponse.setHeader("Location", baseUrl + "/playing-stats.html?steamId=" + steamId64);

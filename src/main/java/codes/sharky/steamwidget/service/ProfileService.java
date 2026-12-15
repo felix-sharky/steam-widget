@@ -138,6 +138,20 @@ public class ProfileService {
         return repository.findAllByCachingIsTrue();
     }
 
+    /**
+     * Turns tracking off for a profile and deletes all of its recorded play data. Unlike
+     * {@link SteamTrackerService#disableTracking(String)} this needs no Steam API call, and it
+     * deletes the data even when tracking was already off.
+     *
+     * @param steamId Steam ID whose tracking should stop
+     */
+    public void stopTrackingAndDeleteData(String steamId) {
+        repository.findById(steamId)
+                .filter(profile -> Boolean.TRUE.equals(profile.getTracking()))
+                .ifPresent(profile -> repository.updateNameAndTracking(steamId, profile.getName(), false));
+        resetPlayerTrackers(steamId);
+    }
+
     public void resetPlayerTrackers(String steamId) {
         playingTrackerRepository.deleteAllBySteam64id(steamId);
     }

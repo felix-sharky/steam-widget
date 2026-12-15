@@ -210,13 +210,69 @@ Exchanges the one-time code (valid 2 minutes, single use) for a bearer token.
 { "code": "…" }
 ```
 
-Response `200`: `{ "token": "…", "steamId": "7656…", "expiresAt": "2027-03-12T10:00:00Z" }` (tokens last 90 days). `401` for an unknown, used or expired code.
+Optionally include `"deviceName": "Felix's iPhone"`, shown in the account's list of sign-ins.
 
-Authenticated endpoints accept `Authorization: Bearer <token>` in place of the session cookie (`GET /api/session/me`, `/api/push/*`).
+Response `200`: `{ "token": "…", "steamId": "7656…", "expiresAt": "2027-03-12T10:00:00Z", "accountId": "…" }`. The token is an account token: it lasts 90 days and is extended while it is used. `steamId` is `null` for an account without a linked Steam account. `401` for an unknown, used or expired code.
+
+Authenticated endpoints accept `Authorization: Bearer <token>` in place of the session cookie (`GET /api/session/me`, `/api/push/*`, `/api/account/*`). Tokens issued before accounts existed keep working until they expire.
+
+### `POST /api/session/upgrade`
+
+Swaps a token issued before accounts existed (sent as the bearer token) for an account token, and revokes the old one. Optional body `{ "deviceName": "…" }`. Response `200` like `POST /api/session/token`; `401` when the bearer is not such a token.
 
 ### `DELETE /api/session/token`
 
 Revokes the bearer token sent in the `Authorization` header. Response `204`.
+
+## Accounts
+
+A person signs in to a steam-widget account; their Steam account is linked to it and connects it to the existing profile, widget and tracking data. Every endpoint below works with the web session cookie or an app bearer token and answers `401` when signed out. Cookie-authenticated writes are refused with `403` when the browser's `Origin` is another host.
+
+Changes that delete something need explicit confirmation. Without it the answer is `428` with what the change would do:
+
+```json
+{ "error": "confirmation_required", "action": "disable_tracking", "message": "Recording stops now and …" }
+```
+
+### `GET /api/account/me`
+
+```json
+{ "accountId": "…", "displayName": "Felix", "email": null, "steamId": "7656…",
+  "identities": [{ "provider": "STEAM", "linkedAt": "2026-12-13T10:00:00Z" }], "tracking": true }
+```
+
+`steamId` and `tracking` are `null` until a Steam account is linked.
+
+### `GET /api/account/tracking` · `PUT /api/account/tracking`
+
+Play tracking for the account's Steam ID: `{ "steamId": "7656…", "enabled": true }`. `PUT` takes `{ "enabled": false, "confirmed": true }`. Without `"confirmed": true` the answer is `428`; asking for the current state is a no-op `200`. Turning tracking off deletes all recorded play data (the monthly, daily and insight aggregates are views over it). `409` `{ "error": "steam_not_linked" }` without a linked Steam account.
+
+### `GET /api/account/sessions` · `DELETE /api/account/sessions/{id}`
+
+Where the account is signed in: `[{ "id": 5, "kind": "WEB", "label": "Firefox on Windows", "createdAt": "…", "lastUsedAt": "…", "current": true }]` (`kind` is `WEB` or `APP`). `DELETE` signs one out: `204`, or `404` if it isn't the account's.
+
+### `POST /api/account/logout`
+
+Signs out the caller: revokes the bearer token, or ends the web session and its remember-me cookie. Response `204`.
+
+### `DELETE /api/account?confirmed=true`
+
+Deletes the account, its sign-in methods and sign-ins. For a linked Steam ID it also turns tracking off, deletes the tracking data, un-claims the profile page and revokes older app tokens. `428` without `confirmed=true`, otherwise `204`.
+
+### `DELETE /api/account/identities/{provider}?confirmed=true`
+
+Unlinks a sign-in method (`steam`, `apple`, `google`). Profile and tracking data stay with the Steam ID. `409` `{ "error": "last_identity" }` for the only sign-in method, `404` if not linked, `428` without `confirmed=true`.
+
+### Linking Steam
+
+- Web, signed in: open `GET /steam/link`. After Steam it returns to `/account.html?link=linked|conflict|failed`.
+- App: `POST /api/account/steam/link-ticket` with `{ "redirect": "steamwidget://linked" }` returns `{ "url": "…/steam/link?ticket=…", "expiresAt": "…" }` (single use, 2 minutes). Open the URL in an auth browser session; it ends at `steamwidget://linked?status=linked|conflict|failed`.
+
+`conflict` means the Steam account belongs to another account that also has another sign-in method. If the other account was created by a Steam sign-in and has nothing else, it is merged into the current one.
+
+### Web sign-in
+
+`GET /steam/login` also accepts `next=/account.html`, `/playing-stats.html` or `/wrapped.html` to return there afterwards. A successful web sign-in sets the `sw_remember` cookie (HttpOnly, 90 days, rotated on use) that restores the session after it times out; `/steam/logout` revokes it. `GET /api/session/me` now also returns `accountId`.
 
 ### `POST /api/push/register`
 

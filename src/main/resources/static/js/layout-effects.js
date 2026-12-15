@@ -267,17 +267,18 @@ document.addEventListener('DOMContentLoaded', showYearEndBanner);
 // ── Nav bar account menu ────────────────────────────────────────────────────
 // Shown site-wide: always the same account-icon button. Logged out, its menu holds a
 // "Login with Steam" action; logged in, it holds the profile (name + avatar, linking to
-// /u/{id}) and "Log out" instead. Reads the claim-flow session (never the plain prefill
+// /u/{id}), "Account" and "Log out" instead. An account without a linked Steam account
+// only gets "Account" and "Log out". Reads the signed-in session (never the plain prefill
 // cookie) via /api/session/me.
 
-const fetchSessionSteamId = async () => {
+const fetchSession = async () => {
     try {
         const response = await fetch('/api/session/me');
-        if (!response.ok) return null;
+        if (!response.ok) return { steamId: null, accountId: null };
         const payload = await response.json();
-        return payload?.steamId || null;
+        return { steamId: payload?.steamId || null, accountId: payload?.accountId || null };
     } catch (e) {
-        return null;
+        return { steamId: null, accountId: null };
     }
 };
 
@@ -303,20 +304,25 @@ const loggedInAccountMenuContent = (steamId, profile) => {
     const avatarMarkup = avatarUrl
         ? `<img src="${avatarUrl}" alt="" class="w-8 h-8 rounded-full shrink-0">`
         : '<span class="material-symbols-outlined text-2xl shrink-0">account_circle</span>';
-
-    return `
+    const profileMarkup = steamId ? `
         <a href="/u/${steamId}" class="flex items-center gap-3 px-4 py-2 hover:bg-surface-container-highest transition-colors">
             ${avatarMarkup}
             <span class="font-body-md text-on-surface font-semibold truncate">${name}</span>
         </a>
-        <div class="border-t border-outline-variant/20 my-1"></div>
+        <div class="border-t border-outline-variant/20 my-1"></div>` : '';
+
+    return `${profileMarkup}
+        <a href="/account.html" class="flex items-center gap-2 px-4 py-2 text-on-surface hover:bg-surface-container-highest transition-colors">
+            <span class="material-symbols-outlined text-base">manage_accounts</span>
+            Account
+        </a>
         <a href="/steam/logout" class="flex items-center gap-2 px-4 py-2 text-on-surface-variant hover:text-tertiary-container hover:bg-surface-container-highest transition-colors">
             <span class="material-symbols-outlined text-base">logout</span>
             Log out
         </a>`;
 };
 
-const buildNavAccountMenu = (steamId, profile) => {
+const buildNavAccountMenu = (signedIn, steamId, profile) => {
     const wrapper = document.createElement('div');
     wrapper.className = 'relative';
 
@@ -330,7 +336,7 @@ const buildNavAccountMenu = (steamId, profile) => {
 
     const dropdown = document.createElement('div');
     dropdown.className = 'hidden absolute right-0 mt-2 w-56 rounded-lg bg-surface-container-high border border-outline-variant/20 shadow-lg py-2 z-50';
-    dropdown.innerHTML = steamId ? loggedInAccountMenuContent(steamId, profile) : loggedOutAccountMenuContent();
+    dropdown.innerHTML = signedIn ? loggedInAccountMenuContent(steamId, profile) : loggedOutAccountMenuContent();
 
     const closeDropdown = () => {
         dropdown.classList.add('hidden');
@@ -369,10 +375,16 @@ const loggedInMobileAccountContent = (steamId, profile) => {
         ? `<img src="${avatarUrl}" alt="" class="w-6 h-6 rounded-full shrink-0">`
         : '<span class="material-symbols-outlined text-xl shrink-0">account_circle</span>';
 
-    return `
+    const profileMarkup = steamId ? `
         <a href="/u/${steamId}" class="flex items-center gap-2 font-label-md text-label-md uppercase py-2 text-on-surface-variant hover:text-primary">
             ${avatarMarkup}
             <span class="truncate">${name}</span>
+        </a>` : '';
+
+    return `${profileMarkup}
+        <a href="/account.html" class="flex items-center gap-2 font-label-md text-label-md uppercase py-2 text-on-surface-variant hover:text-primary">
+            <span class="material-symbols-outlined text-base">manage_accounts</span>
+            Account
         </a>
         <a href="/steam/logout" class="flex items-center gap-2 font-label-md text-label-md uppercase py-2 text-on-surface-variant hover:text-primary">
             <span class="material-symbols-outlined text-base">logout</span>
@@ -380,10 +392,10 @@ const loggedInMobileAccountContent = (steamId, profile) => {
         </a>`;
 };
 
-const buildMobileAccountSection = (steamId, profile) => {
+const buildMobileAccountSection = (signedIn, steamId, profile) => {
     const section = document.createElement('div');
     section.className = 'flex flex-col pt-2 mt-1 border-t border-outline-variant';
-    section.innerHTML = steamId ? loggedInMobileAccountContent(steamId, profile) : loggedOutMobileAccountContent();
+    section.innerHTML = signedIn ? loggedInMobileAccountContent(steamId, profile) : loggedOutMobileAccountContent();
     return section;
 };
 
@@ -391,7 +403,8 @@ const showNavLoginIndicator = async () => {
     const nav = document.querySelector('header nav[aria-label="Primary navigation"]');
     if (!nav) return;
 
-    const steamId = await fetchSessionSteamId();
+    const { steamId, accountId } = await fetchSession();
+    const signedIn = Boolean(accountId || steamId);
     const profile = steamId ? await fetchProfileSummary(steamId) : null;
 
     // Join the desktop link group when the page has one (index.html-style nav), or a page's
@@ -399,7 +412,7 @@ const showNavLoginIndicator = async () => {
     // only fall back to the nav element itself as a last resort, since appending there adds
     // a 3rd justify-between child and drags the existing links toward the center.
     const linkGroup = nav.querySelector('.hidden.md\\:flex') || nav.querySelector('#navLinkGroup') || nav;
-    linkGroup.appendChild(buildNavAccountMenu(steamId, profile));
+    linkGroup.appendChild(buildNavAccountMenu(signedIn, steamId, profile));
 
     // Pages with a desktop-only link group (hidden below md) also render a separate
     // #mobileMenu panel for small screens; the account control above is invisible there,
@@ -408,7 +421,7 @@ const showNavLoginIndicator = async () => {
     // their open-state reveal animation and stagger.
     const mobileMenuInner = document.querySelector('#mobileMenu .mobile-menu-inner');
     if (mobileMenuInner) {
-        mobileMenuInner.appendChild(buildMobileAccountSection(steamId, profile));
+        mobileMenuInner.appendChild(buildMobileAccountSection(signedIn, steamId, profile));
     }
 };
 
