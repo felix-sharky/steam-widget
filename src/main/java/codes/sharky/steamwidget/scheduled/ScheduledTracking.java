@@ -1,5 +1,6 @@
 package codes.sharky.steamwidget.scheduled;
 
+import codes.sharky.steamwidget.service.OnlineStatusTrackerService;
 import codes.sharky.steamwidget.service.SteamTrackerService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
@@ -17,16 +18,19 @@ import org.springframework.stereotype.Component;
 public class ScheduledTracking {
 
     private final SteamTrackerService steamTrackerService;
+    private final OnlineStatusTrackerService onlineStatusTrackerService;
     private final Environment env;
 
     /**
      * Creates the scheduler with tracking service and environment used to gate execution by active profile.
      *
      * @param steamTrackerService service that performs tracking of registered users
+     * @param onlineStatusTrackerService service that records online status changes
      * @param env                 environment to check active profiles
      */
-    public ScheduledTracking(SteamTrackerService steamTrackerService, Environment env) {
+    public ScheduledTracking(SteamTrackerService steamTrackerService, OnlineStatusTrackerService onlineStatusTrackerService, Environment env) {
         this.steamTrackerService = steamTrackerService;
+        this.onlineStatusTrackerService = onlineStatusTrackerService;
         this.env = env;
     }
 
@@ -38,6 +42,16 @@ public class ScheduledTracking {
         if (env.acceptsProfiles(Profiles.of("primary"))) {
             log.debug("Starting scheduled tracking of registered users.");
             steamTrackerService.trackRegisteredUsers();
+        }
+    }
+
+    /**
+     * Records online status changes every five minutes under the "primary" profile.
+     */
+    @Scheduled(cron = "0 */5 * * * *")
+    public void scheduledOnlineTracking() {
+        if (env.acceptsProfiles(Profiles.of("primary"))) {
+            onlineStatusTrackerService.trackOnlineStatus();
         }
     }
 

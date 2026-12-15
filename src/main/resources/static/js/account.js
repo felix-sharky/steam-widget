@@ -2,7 +2,7 @@
 // Everything goes through /api/account/*; changes that delete data ask for confirmation first.
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const { fetchMe, confirmDialog, toggleTracking, escapeHtml } = window.SteamWidgetAccount;
+    const { fetchMe, confirmDialog, toggleTracking, toggleOnlineTracking, escapeHtml } = window.SteamWidgetAccount;
     const $ = (id) => document.getElementById(id);
 
     const showNotice = (text) => {
@@ -61,11 +61,47 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
     if (me.steamId) renderTracking(Boolean(me.tracking));
 
+    // Online status tracking (needs play tracking)
+    let playTrackingOn = Boolean(me.tracking);
+    let onlineOn = false;
+    const renderOnline = () => {
+        $('onlineCard').hidden = false;
+        const toggle = $('onlineToggle');
+        toggle.disabled = !playTrackingOn;
+        $('onlineText').textContent = !playTrackingOn
+            ? 'Turn on play tracking first to record when you are online.'
+            : onlineOn
+                ? 'On. Your Steam online status is checked every few minutes for your stats.'
+                : 'Off. Turn it on to see how long you are online each day and when you were last online.';
+        toggle.textContent = onlineOn ? 'Turn off' : 'Turn on';
+        toggle.setAttribute('aria-checked', String(onlineOn));
+        toggle.dataset.enabled = String(onlineOn);
+    };
+    if (me.steamId) {
+        fetch('/api/account/tracking/online', { credentials: 'same-origin' })
+            .then(r => r.ok ? r.json() : null)
+            .then(view => { if (view) { onlineOn = view.enabled; renderOnline(); } })
+            .catch(() => {});
+    }
+    $('onlineToggle').addEventListener('click', async () => {
+        try {
+            const result = await toggleOnlineTracking($('onlineToggle').dataset.enabled !== 'true');
+            if (result !== null) { onlineOn = result; renderOnline(); }
+        } catch (e) {
+            showNotice("Couldn't change online status tracking. Please try again.");
+        }
+    });
+
     $('trackingToggle').addEventListener('click', async () => {
         const next = $('trackingToggle').dataset.enabled !== 'true';
         try {
             const result = await toggleTracking(next);
-            if (result !== null) renderTracking(result);
+            if (result !== null) {
+                renderTracking(result);
+                playTrackingOn = result;
+                if (!result) onlineOn = false;
+                renderOnline();
+            }
         } catch (e) {
             showNotice("Couldn't change play tracking. Please try again.");
         }

@@ -528,6 +528,38 @@ document.addEventListener('DOMContentLoaded', () => {
         ].join('');
     };
 
+    // Online status: shown only when the profile opted in (the endpoints answer 404 otherwise).
+    const loadOnlineStatus = async (steamId) => {
+        const section = document.getElementById('onlineSection');
+        const cards = document.getElementById('onlineCards');
+        if (!section || !cards) return;
+        section.classList.add('hidden');
+        try {
+            const params = new URLSearchParams({ steamid: steamId });
+            const [dailyRes, seenRes] = await Promise.all([
+                fetch(`/api/tracking/online/daily?${params}`),
+                fetch(`/api/tracking/online/last-seen?${params}`),
+            ]);
+            if (!dailyRes.ok) return;
+            const days = await dailyRes.json();
+            const seen = seenRes.ok ? await seenRes.json() : null;
+            const total = days.reduce((sum, d) => sum + d.onlineMinutes, 0);
+            const today = days.length ? days[days.length - 1].onlineMinutes : 0;
+            const avg = days.length ? Math.round(total / days.length) : 0;
+            const lastOnline = seen ? new Date(seen.lastOnline) : null;
+            const minutesAgo = lastOnline ? (Date.now() - lastOnline.getTime()) / 60000 : null;
+            cards.innerHTML = [
+                insightCard('schedule', 'Online today', fmtDuration(Math.floor(today / 60), today % 60)),
+                insightCard('trending_up', 'Daily average (30 days)', fmtDuration(Math.floor(avg / 60), avg % 60)),
+                insightCard('visibility', 'Last online',
+                    lastOnline ? (minutesAgo < 6 ? 'Online now' : lastOnline.toLocaleString()) : '—'),
+            ].join('');
+            section.classList.remove('hidden');
+        } catch (e) {
+            console.error('Online status failed:', e);
+        }
+    };
+
     const loadInsights = async (steamId) => {
         if (!insightsSection) return;
         insightsSection.classList.remove('hidden');
@@ -696,6 +728,7 @@ document.addEventListener('DOMContentLoaded', () => {
             renderChart(sorted);
             setStatus('badge-success', `Loaded ${sorted.length} rows (${viewMode})`);
             loadInsights(steamId);
+            loadOnlineStatus(steamId);
         } catch (error) {
             console.error(error);
             tableBody.innerHTML = '<tr><td colspan="4" class="muted">Failed to load stats.</td></tr>';

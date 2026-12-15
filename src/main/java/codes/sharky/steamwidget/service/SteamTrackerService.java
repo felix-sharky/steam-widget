@@ -61,6 +61,7 @@ public class SteamTrackerService {
         }
         profileService.upsertProfileTracking(player.getSteamid(), player.getPersonaname(), false);
         profileService.resetPlayerTrackers(player.getSteamid());
+        profileService.setOnlineTracking(player.getSteamid(), false);
     }
 
     /**
