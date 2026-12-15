@@ -4,6 +4,7 @@ import codes.sharky.steamwidget.entity.Hit;
 import codes.sharky.steamwidget.entity.PlayingTracker;
 import codes.sharky.steamwidget.entity.Profile;
 import codes.sharky.steamwidget.repository.HitRepository;
+import codes.sharky.steamwidget.repository.OnlineStatusTrackerRepository;
 import codes.sharky.steamwidget.repository.PlayingTrackerRepository;
 import codes.sharky.steamwidget.repository.ProfileRepository;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +22,11 @@ public class ProfileService {
     private final HitRepository hitRepository;
     private final PlayingTrackerRepository playingTrackerRepository;
 
-    public ProfileService(ProfileRepository repository, HitRepository hitRepository, PlayingTrackerRepository playingTrackerRepository) {
+    private final OnlineStatusTrackerRepository onlineStatusTrackerRepository;
+
+    public ProfileService(ProfileRepository repository, HitRepository hitRepository, PlayingTrackerRepository playingTrackerRepository,
+                          OnlineStatusTrackerRepository onlineStatusTrackerRepository) {
+        this.onlineStatusTrackerRepository = onlineStatusTrackerRepository;
         this.repository = repository;
         this.hitRepository = hitRepository;
         this.playingTrackerRepository = playingTrackerRepository;
@@ -150,6 +155,39 @@ public class ProfileService {
                 .filter(profile -> Boolean.TRUE.equals(profile.getTracking()))
                 .ifPresent(profile -> repository.updateNameAndTracking(steamId, profile.getName(), false));
         resetPlayerTrackers(steamId);
+        setOnlineTracking(steamId, false);
+    }
+
+    /**
+     * Whether online status tracking is switched on for a profile.
+     */
+    public boolean profileOnlineTrackingActive(String steamId) {
+        return repository.existsBySteam64idAndOnlineTrackingIsTrue(steamId);
+    }
+
+    /**
+     * Turns online status tracking on or off. Enabling requires play tracking; disabling deletes the
+     * recorded status history.
+     *
+     * @throws IllegalStateException when enabling while play tracking is off
+     */
+    public void setOnlineTracking(String steamId, boolean enabled) {
+        if (enabled) {
+            if (!profileTrackingActive(steamId)) {
+                throw new IllegalStateException("Play tracking must be enabled first");
+            }
+            repository.setOnlineTracking(steamId, true);
+        } else {
+            repository.setOnlineTracking(steamId, false);
+            onlineStatusTrackerRepository.deleteAllBySteam64id(steamId);
+        }
+    }
+
+    /**
+     * Retrieves all profiles with online status tracking enabled.
+     */
+    public List<Profile> getProfilesWithOnlineTracking() {
+        return repository.findAllByOnlineTrackingIsTrue();
     }
 
     public void resetPlayerTrackers(String steamId) {

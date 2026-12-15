@@ -30,6 +30,15 @@ public interface ProfileRepository extends JpaRepository<Profile, String>, JpaSp
 
     List<Profile> findAllByTrackingIsTrue();
 
+    List<Profile> findAllByOnlineTrackingIsTrue();
+
+    boolean existsBySteam64idAndOnlineTrackingIsTrue(String steam64id);
+
+    @Modifying
+    @Transactional
+    @Query(value = "update Profile p set p.onlineTracking = :onlineTracking where p.steam64id = :steamId")
+    void setOnlineTracking(@Param("steamId") String steamId, @Param("onlineTracking") boolean onlineTracking);
+
     boolean existsBySteam64idAndTrackingIsTrue(String steam64id);
 
     boolean existsBySteam64idAndCachingIsTrue(String steam64id);

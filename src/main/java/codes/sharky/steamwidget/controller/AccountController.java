@@ -73,6 +73,9 @@ public class AccountController {
     public record TrackingView(String steamId, boolean enabled) {
     }
 
+    public record OnlineTrackingView(String steamId, boolean enabled, boolean available) {
+    }
+
     public record TrackingRequest(Boolean enabled, Boolean confirmed) {
     }
 
@@ -208,6 +211,63 @@ public class AccountController {
             profileService.stopTrackingAndDeleteData(steamId.get());
         }
         return ResponseEntity.ok(new TrackingView(steamId.get(), profileService.profileTrackingActive(steamId.get())));
+    }
+
+    @GetMapping("/api/account/tracking/online")
+    public ResponseEntity<?> onlineTracking(HttpServletRequest request) {
+        Optional<UUID> accountId = RequestIdentity.accountId(request);
+        if (accountId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Optional<String> steamId = accountService.steamIdOf(accountId.get());
+        if (steamId.isEmpty()) {
+            return steamNotLinked();
+        }
+        return ResponseEntity.ok(onlineView(steamId.get()));
+    }
+
+    /**
+     * Turns online status tracking on or off for the account's Steam ID. Needs play tracking to be on.
+     * Like play tracking, the change only happens with {@code "confirmed": true}; turning it off
+     * deletes the recorded status history.
+     */
+    @PutMapping("/api/account/tracking/online")
+    public ResponseEntity<?> setOnlineTracking(@RequestBody(required = false) TrackingRequest body, HttpServletRequest request) {
+        Optional<UUID> accountId = RequestIdentity.accountId(request);
+        if (accountId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (isCrossSite(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (body == null || body.enabled() == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "enabled_required"));
+        }
+        Optional<String> steamId = accountService.steamIdOf(accountId.get());
+        if (steamId.isEmpty()) {
+            return steamNotLinked();
+        }
+        boolean wanted = body.enabled();
+        if (wanted && !profileService.profileTrackingActive(steamId.get())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "tracking_required"));
+        }
+        if (profileService.profileOnlineTrackingActive(steamId.get()) == wanted) {
+            return ResponseEntity.ok(onlineView(steamId.get()));
+        }
+        if (!Boolean.TRUE.equals(body.confirmed())) {
+            return ResponseEntity.status(HttpStatus.PRECONDITION_REQUIRED).body(wanted
+                    ? new ConfirmationRequired("confirmation_required", "enable_online_tracking",
+                    "Steam Widget will check every few minutes whether you are online on Steam and keep that history for your stats.")
+                    : new ConfirmationRequired("confirmation_required", "disable_online_tracking",
+                    "Recording stops now and your recorded online status history is deleted. This can't be undone."));
+        }
+        profileService.setOnlineTracking(steamId.get(), wanted);
+        return ResponseEntity.ok(onlineView(steamId.get()));
+    }
+
+    private OnlineTrackingView onlineView(String steamId) {
+        return new OnlineTrackingView(steamId, profileService.profileOnlineTrackingActive(steamId),
+                profileService.profileTrackingActive(steamId));
     }
 
     /**

@@ -33,6 +33,10 @@ public class Profile implements Serializable {
     private Boolean tracking = false;
 
     @ColumnDefault("false")
+    @Column(name = "online_tracking", nullable = false)
+    private Boolean onlineTracking = false;
+
+    @ColumnDefault("false")
     @Column(name = "caching", nullable = false)
     private Boolean caching = false;
 
