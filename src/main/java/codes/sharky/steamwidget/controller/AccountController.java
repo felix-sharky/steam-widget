@@ -5,6 +5,8 @@ import codes.sharky.steamwidget.entity.AccountIdentity;
 import codes.sharky.steamwidget.entity.AccountToken;
 import codes.sharky.steamwidget.service.AccountService;
 import codes.sharky.steamwidget.service.AccountTokenService;
+import codes.sharky.steamwidget.entity.Profile;
+import codes.sharky.steamwidget.model.PageAudience;
 import codes.sharky.steamwidget.service.ProfileService;
 import codes.sharky.steamwidget.service.RequestIdentity;
 import codes.sharky.steamwidget.service.SessionAttributes;
@@ -74,6 +76,15 @@ public class AccountController {
     }
 
     public record OnlineTrackingView(String steamId, boolean enabled, boolean available) {
+    }
+
+    public record PageSettingsView(String steamId, boolean claimed, PageAudience audience, boolean showNowPlaying,
+                                   boolean showHeadlineStats, boolean showTopGames) {
+    }
+
+    /** Every field is optional; only the ones sent are changed. */
+    public record PageSettingsRequest(Boolean claimed, PageAudience audience, Boolean showNowPlaying,
+                                      Boolean showHeadlineStats, Boolean showTopGames) {
     }
 
     public record TrackingRequest(Boolean enabled, Boolean confirmed) {
@@ -211,6 +222,73 @@ public class AccountController {
             profileService.stopTrackingAndDeleteData(steamId.get());
         }
         return ResponseEntity.ok(new TrackingView(steamId.get(), profileService.profileTrackingActive(steamId.get())));
+    }
+
+    @GetMapping("/api/account/profile-page")
+    public ResponseEntity<?> profilePage(HttpServletRequest request) {
+        Optional<UUID> accountId = RequestIdentity.accountId(request);
+        if (accountId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Optional<String> steamId = accountService.steamIdOf(accountId.get());
+        if (steamId.isEmpty()) {
+            return steamNotLinked();
+        }
+        return ResponseEntity.ok(pageSettingsView(steamId.get()));
+    }
+
+    /**
+     * Changes the settings of the account's public page: who can see it ({@code audience}), whether
+     * it is claimed (indexable, with section toggles) and which sections show. Only the fields sent
+     * change. Section toggles need a claimed page (409 {@code not_claimed}).
+     */
+    @PutMapping("/api/account/profile-page")
+    public ResponseEntity<?> setProfilePage(@RequestBody(required = false) PageSettingsRequest body, HttpServletRequest request) {
+        Optional<UUID> accountId = RequestIdentity.accountId(request);
+        if (accountId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (isCrossSite(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (body == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "body_required"));
+        }
+        Optional<String> steamId = accountService.steamIdOf(accountId.get());
+        if (steamId.isEmpty()) {
+            return steamNotLinked();
+        }
+        String id = steamId.get();
+        if (body.audience() != null) {
+            profileService.setPageAudience(id, body.audience());
+        }
+        if (body.claimed() != null && body.claimed() != profileService.isProfileClaimed(id)) {
+            if (body.claimed()) {
+                profileService.claimProfile(id);
+            } else {
+                profileService.unclaimProfile(id);
+            }
+        }
+        boolean sectionChange = body.showNowPlaying() != null || body.showHeadlineStats() != null || body.showTopGames() != null;
+        if (sectionChange) {
+            if (!profileService.isProfileClaimed(id)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "not_claimed"));
+            }
+            Profile profile = profileService.getProfile(id);
+            profileService.updateSectionVisibility(id,
+                    body.showNowPlaying() != null ? body.showNowPlaying() : Boolean.TRUE.equals(profile.getShowNowPlaying()),
+                    body.showHeadlineStats() != null ? body.showHeadlineStats() : Boolean.TRUE.equals(profile.getShowHeadlineStats()),
+                    body.showTopGames() != null ? body.showTopGames() : Boolean.TRUE.equals(profile.getShowTopGames()),
+                    Boolean.TRUE.equals(profile.getShowWidgetGallery()));
+        }
+        return ResponseEntity.ok(pageSettingsView(id));
+    }
+
+    private PageSettingsView pageSettingsView(String steamId) {
+        Profile profile = profileService.getProfile(steamId);
+        return new PageSettingsView(steamId, Boolean.TRUE.equals(profile.getClaimed()), profileService.getPageAudience(steamId),
+                Boolean.TRUE.equals(profile.getShowNowPlaying()), Boolean.TRUE.equals(profile.getShowHeadlineStats()),
+                Boolean.TRUE.equals(profile.getShowTopGames()));
     }
 
     @GetMapping("/api/account/tracking/online")

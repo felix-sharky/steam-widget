@@ -265,6 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const response = await fetch(`${endpoint}?${params.toString()}`);
         if (!response.ok) {
+            await window.SteamWidgetAccount?.noticeIfRestricted(response);
             throw new Error(`Request failed: ${response.status}`);
         }
         return response.json();

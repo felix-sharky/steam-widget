@@ -3,6 +3,7 @@ package codes.sharky.steamwidget.service;
 import codes.sharky.steamwidget.entity.Hit;
 import codes.sharky.steamwidget.entity.PlayingTracker;
 import codes.sharky.steamwidget.entity.Profile;
+import codes.sharky.steamwidget.model.PageAudience;
 import codes.sharky.steamwidget.repository.HitRepository;
 import codes.sharky.steamwidget.repository.OnlineStatusTrackerRepository;
 import codes.sharky.steamwidget.repository.PlayingTrackerRepository;
@@ -159,6 +160,26 @@ public class ProfileService {
     }
 
     /**
+     * Who may see the profile's page, stats and Wrapped. Profiles without a row are public.
+     */
+    public PageAudience getPageAudience(String steamId) {
+        return repository.findById(steamId).map(Profile::getPageAudience).orElse(PageAudience.PUBLIC);
+    }
+
+    /**
+     * Sets who may see the profile's page, stats and Wrapped, creating the profile row if needed.
+     */
+    public void setPageAudience(String steamId, PageAudience audience) {
+        if (repository.existsById(steamId)) {
+            repository.updatePageAudience(steamId, audience);
+        } else {
+            Profile profile = new Profile(steamId, null, 0L);
+            profile.setPageAudience(audience);
+            repository.save(profile);
+        }
+    }
+
+    /**
      * Whether online status tracking is switched on for a profile.
      */
     public boolean profileOnlineTrackingActive(String steamId) {
@@ -284,10 +305,12 @@ public class ProfileService {
     }
 
     /**
-     * @return every claimed profile, for building the sitemap.
+     * @return every claimed profile that is visible to everyone, for building the sitemap.
      */
     public List<Profile> getClaimedProfiles() {
-        return repository.findAllByClaimedIsTrue();
+        return repository.findAllByClaimedIsTrue().stream()
+                .filter(profile -> profile.getPageAudience() == PageAudience.PUBLIC)
+                .toList();
     }
 
 }

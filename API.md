@@ -258,6 +258,14 @@ Changes that delete something need explicit confirmation. Without it the answer 
 
 Play tracking for the account's Steam ID: `{ "steamId": "7656…", "enabled": true }`. `PUT` takes `{ "enabled": false, "confirmed": true }`. Without `"confirmed": true` the answer is `428`; asking for the current state is a no-op `200`. Turning tracking off deletes all recorded play data (the monthly, daily and insight aggregates are views over it). `409` `{ "error": "steam_not_linked" }` without a linked Steam account.
 
+### `GET /api/account/profile-page` · `PUT /api/account/profile-page`
+
+Who can see the account's page, stats and Wrapped, and how the public page looks: `{ "steamId": "7656…", "claimed": true, "audience": "PUBLIC", "showNowPlaying": true, "showHeadlineStats": true, "showTopGames": true }`. `audience` is `PUBLIC` (default), `FRIENDS` (signed-in Steam friends of the owner) or `PRIVATE` (only the owner). `PUT` takes any subset of these fields and changes only those; the three `show…` sections need a claimed page (`409` `{ "error": "not_claimed" }`). Claiming makes the page indexable (when public); un-claiming resets the sections, but keeps `audience`.
+
+### Audience enforcement
+
+`FRIENDS` and `PRIVATE` apply to the `/u/{id}` page (answered `403` with a notice page) and to `/api/tracking/*` and `/api/metrics/profile/*` (which feed Playing Stats, Wrapped and Profile Metrics): `403 { "error": "profile_not_public", "visibility": "FRIENDS", "reason": "SIGN_IN_REQUIRED" }` (`reason` is `SIGN_IN_REQUIRED`, `NOT_A_FRIEND` or `PRIVATE`). The owner always has access; app bearer tokens identify the caller like the web session. Friendship is read from Steam (the owner's friend list, otherwise the visitor's own, cached for 10 minutes); if neither is public the visitor is not treated as a friend. Widget images (`/widget/img`) and `/api/profile*` are always available.
+
 ### `GET /api/account/tracking/online` · `PUT /api/account/tracking/online`
 
 Online status tracking for the account's Steam ID: `{ "steamId": "7656…", "enabled": false, "available": true }`, where `available` is whether play tracking is on. `PUT` takes `{ "enabled": true, "confirmed": true }` with the same `428` confirmation (`enable_online_tracking` / `disable_online_tracking`) as above. Enabling while play tracking is off answers `409` `{ "error": "tracking_required" }`. Turning it off, or turning play tracking off, deletes the recorded status history.

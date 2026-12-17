@@ -1,5 +1,6 @@
 package codes.sharky.steamwidget.entity;
 
+import codes.sharky.steamwidget.model.PageAudience;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -31,6 +32,11 @@ public class Profile implements Serializable {
     @ColumnDefault("false")
     @Column(name = "tracking", nullable = false)
     private Boolean tracking = false;
+
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'PUBLIC'")
+    @Column(name = "page_audience", nullable = false)
+    private PageAudience pageAudience = PageAudience.PUBLIC;
 
     @ColumnDefault("false")
     @Column(name = "online_tracking", nullable = false)

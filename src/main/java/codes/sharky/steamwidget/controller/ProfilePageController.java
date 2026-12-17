@@ -1,12 +1,16 @@
 package codes.sharky.steamwidget.controller;
 
 import codes.sharky.steamwidget.entity.Profile;
+import codes.sharky.steamwidget.model.AccessDecision;
 import codes.sharky.steamwidget.model.ProfilePageView;
 import codes.sharky.steamwidget.model.ProfileVisibility;
+import codes.sharky.steamwidget.service.ProfileAccessService;
 import codes.sharky.steamwidget.service.ProfilePageService;
 import codes.sharky.steamwidget.service.ProfileService;
+import codes.sharky.steamwidget.service.RequestIdentity;
 import codes.sharky.steamwidget.service.SessionAttributes;
 import com.lukaspradel.steamapi.data.json.playersummaries.Player;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
@@ -30,14 +34,17 @@ public class ProfilePageController {
 
     private final ProfilePageService profilePageService;
     private final ProfileService profileService;
+    private final ProfileAccessService profileAccessService;
 
-    public ProfilePageController(ProfilePageService profilePageService, ProfileService profileService) {
+    public ProfilePageController(ProfilePageService profilePageService, ProfileService profileService,
+                                 ProfileAccessService profileAccessService) {
         this.profilePageService = profilePageService;
         this.profileService = profileService;
+        this.profileAccessService = profileAccessService;
     }
 
     @GetMapping("/u/{idOrVanity}")
-    public ModelAndView profilePage(@PathVariable String idOrVanity, HttpSession session, HttpServletResponse response) {
+    public ModelAndView profilePage(@PathVariable String idOrVanity, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
         String steamId64;
         if (STEAM_ID_64.matcher(idOrVanity).matches()) {
             steamId64 = idOrVanity;
@@ -56,6 +63,15 @@ public class ProfilePageController {
             return new ModelAndView("profile-not-found", HttpStatus.NOT_FOUND);
         }
 
+        AccessDecision decision = profileAccessService.decide(steamId64, RequestIdentity.steamId(request));
+        if (!decision.allowed()) {
+            response.setHeader("Cache-Control", "no-store");
+            ModelAndView restricted = new ModelAndView("profile-restricted", HttpStatus.FORBIDDEN);
+            restricted.addObject("steamId", steamId64);
+            restricted.addObject("decision", decision.name());
+            return restricted;
+        }
+
         Profile profile = profileService.getProfile(steamId64);
         boolean isOwner = session != null && steamId64.equals(session.getAttribute(SessionAttributes.AUTHENTICATED_STEAM_ID));
         ProfileVisibility visibility = new ProfileVisibility(
@@ -71,7 +87,9 @@ public class ProfilePageController {
         List<com.lukaspradel.steamapi.data.json.recentlyplayedgames.Game> recentGames = profilePageService.getCachedTopRecentlyPlayedGames(steamId64);
         ProfilePageView view = profilePageService.buildView(steamId64, player, ownedGames, recentGames, visibility.showNowPlaying());
 
-        response.setHeader("Cache-Control", "max-age=300, must-revalidate");
+        // Pages of friends-only profiles are per-visitor, so they must not be shared between visitors
+        response.setHeader("Cache-Control", profile.getPageAudience() == codes.sharky.steamwidget.model.PageAudience.PUBLIC
+                ? "max-age=300, must-revalidate" : "private, no-store");
         ModelAndView mav = new ModelAndView("profile", "view", view);
         mav.addObject("visibility", visibility);
         return mav;

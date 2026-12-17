@@ -138,8 +138,10 @@ public class SteamOpenIDController {
         session.removeAttribute(SessionAttributes.CLAIM_RETURN_TO);
         String returnTo = claimReturnTo == null ? null : claimReturnTo.toString();
 
-        if (returnTo != null && returnTo.equals("/u/" + steamId64)) {
-            profileService.claimProfile(steamId64);
+        if (returnTo != null) {
+            if (returnTo.equals("/u/" + steamId64)) {
+                profileService.claimProfile(steamId64);
+            }
             httpServletResponse.setHeader("Location", baseUrl + returnTo);
             httpServletResponse.setStatus(302);
             return;

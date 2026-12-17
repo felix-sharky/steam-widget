@@ -5,7 +5,7 @@
     <script>(function(){try{var t=localStorage.getItem('steamWidgetTheme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>steam-widget | Account</title>
-    <meta name="description" content="Manage your steam-widget account, linked Steam account, play tracking and signed-in devices.">
+    <meta name="description" content="Manage your steam-widget account, profile page visibility, tracking and signed-in devices.">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#e07d26">
     <link rel="icon" type="image/png" href="/img/logo.png"/>
@@ -85,7 +85,7 @@
     <section class="py-stack-md space-y-stack-sm">
         <h1 class="font-headline-lg text-headline-lg text-on-surface">Account</h1>
         <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl">
-            Your steam-widget account, the Steam account linked to it, play tracking and where you're signed in.
+            Your steam-widget account, who can see your page and stats, tracking and where you're signed in.
         </p>
     </section>
 
@@ -104,6 +104,7 @@
     </div>
 
     <div id="accountContent" class="space-y-6" hidden>
+        <h2 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider pt-2">Profile &amp; sharing</h2>
         <!-- Steam account -->
         <div class="data-card p-stack-lg rounded-xl space-y-4">
             <div class="flex items-center gap-3">
@@ -122,6 +123,61 @@
             </div>
         </div>
 
+        <!-- Page visibility + page settings -->
+        <div id="pageCard" class="data-card p-stack-lg rounded-xl space-y-5" hidden>
+            <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-primary text-2xl">visibility</span>
+                <h2 id="profile-page" class="font-headline-sm text-headline-sm text-on-surface">Your page &amp; stats</h2>
+            </div>
+            <fieldset class="space-y-3">
+                <legend class="text-on-surface-variant font-body-md max-w-xl mb-2">
+                    Who can see your <a id="pageLink" class="text-primary hover:underline font-semibold" href="#">profile page</a>,
+                    Playing Stats and Wrapped. Widget images always stay available.
+                </legend>
+                <label class="flex items-start gap-3 p-4 rounded-lg bg-surface-container-lowest border border-outline-variant cursor-pointer hover:border-primary/40 transition-colors">
+                    <input type="radio" name="audience" value="PUBLIC" class="mt-1 accent-primary">
+                    <span><span class="block text-on-surface font-semibold">Public</span>
+                        <span class="block text-on-surface-variant text-sm">Anyone with a link.</span></span>
+                </label>
+                <label class="flex items-start gap-3 p-4 rounded-lg bg-surface-container-lowest border border-outline-variant cursor-pointer hover:border-primary/40 transition-colors">
+                    <input type="radio" name="audience" value="FRIENDS" class="mt-1 accent-primary">
+                    <span><span class="block text-on-surface font-semibold">Friends</span>
+                        <span class="block text-on-surface-variant text-sm">Steam friends who are signed in. Needs your Steam friend list to be public (or theirs).</span></span>
+                </label>
+                <label class="flex items-start gap-3 p-4 rounded-lg bg-surface-container-lowest border border-outline-variant cursor-pointer hover:border-primary/40 transition-colors">
+                    <input type="radio" name="audience" value="PRIVATE" class="mt-1 accent-primary">
+                    <span><span class="block text-on-surface font-semibold">Only me</span>
+                        <span class="block text-on-surface-variant text-sm">Only you, while signed in.</span></span>
+                </label>
+            </fieldset>
+
+            <div class="border-t border-outline-variant/40 pt-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <p id="claimText" class="text-on-surface-variant font-body-md max-w-xl"></p>
+                    <button id="claimToggle" type="button"
+                            class="badge-btn-primary px-6 py-2 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95 whitespace-nowrap"></button>
+                </div>
+                <div id="sectionToggles" class="space-y-3" hidden>
+                    <label class="flex items-center justify-between gap-3 p-4 rounded-lg bg-surface-container-lowest border border-outline-variant cursor-pointer">
+                        <span><span class="block text-on-surface font-semibold">Now-playing status</span>
+                            <span class="block text-on-surface-variant text-sm">Show "Now playing X" when you're in a game.</span></span>
+                        <input type="checkbox" data-section="showNowPlaying" class="h-5 w-5 accent-primary">
+                    </label>
+                    <label class="flex items-center justify-between gap-3 p-4 rounded-lg bg-surface-container-lowest border border-outline-variant cursor-pointer">
+                        <span><span class="block text-on-surface font-semibold">Headline stats &amp; heatmap</span>
+                            <span class="block text-on-surface-variant text-sm">Total hours, games this year, streak and the activity heatmap.</span></span>
+                        <input type="checkbox" data-section="showHeadlineStats" class="h-5 w-5 accent-primary">
+                    </label>
+                    <label class="flex items-center justify-between gap-3 p-4 rounded-lg bg-surface-container-lowest border border-outline-variant cursor-pointer">
+                        <span><span class="block text-on-surface font-semibold">Top games</span>
+                            <span class="block text-on-surface-variant text-sm">All-time and last-2-weeks top games.</span></span>
+                        <input type="checkbox" data-section="showTopGames" class="h-5 w-5 accent-primary">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <h2 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider pt-2">Tracking</h2>
         <!-- Play tracking -->
         <div id="trackingCard" class="data-card p-stack-lg rounded-xl space-y-4" hidden>
             <div class="flex items-center gap-3">
@@ -148,6 +204,7 @@
             </div>
         </div>
 
+        <h2 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider pt-2">Sign-in &amp; devices</h2>
         <!-- Signed-in devices -->
         <div class="data-card p-stack-lg rounded-xl space-y-4">
             <div class="flex items-center gap-3">
@@ -161,6 +218,7 @@
             </a>
         </div>
 
+        <h2 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider pt-2">Danger zone</h2>
         <!-- Delete -->
         <div class="data-card p-stack-lg rounded-xl space-y-3">
             <div class="flex items-center gap-3">
