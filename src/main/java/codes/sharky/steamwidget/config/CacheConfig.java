@@ -24,6 +24,7 @@ public class CacheConfig {
     public static final String PROFILE_PAGE_VANITY_RESOLVE = "profilePageVanityResolve";
     public static final String PROFILE_PAGE_TRACKED_STATS = "profilePageTrackedStats";
     public static final String SITEMAP = "sitemap";
+    public static final String FRIEND_LIST = "friendList";
 
     @Bean
     public CacheManager cacheManager() {
@@ -33,7 +34,8 @@ public class CacheConfig {
                 PROFILE_PAGE_TOP_RECENT_GAMES,
                 PROFILE_PAGE_VANITY_RESOLVE,
                 PROFILE_PAGE_TRACKED_STATS,
-                SITEMAP);
+                SITEMAP,
+                FRIEND_LIST);
         // maximumSize bounds every cache registered on this manager (attacker-controlled keys on a
         // public endpoint) and also keeps the owned-games cache from accumulating full catalogues
         // unbounded.

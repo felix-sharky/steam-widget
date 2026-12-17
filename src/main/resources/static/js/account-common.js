@@ -99,6 +99,32 @@
         return (await response.json()).enabled;
     };
 
+    /**
+     * Shows a notice at the top of the page when a stats request was refused because the profile
+     * is friends-only or private. Resolves true when the response was such a refusal.
+     */
+    const noticeIfRestricted = async (response) => {
+        if (response.status !== 403) return false;
+        let body = null;
+        try { body = await response.clone().json(); } catch (e) { return false; }
+        if (!body || body.error !== 'profile_not_public') return false;
+        if (!document.getElementById('profileRestrictedNotice')) {
+            const notice = document.createElement('div');
+            notice.id = 'profileRestrictedNotice';
+            notice.setAttribute('role', 'status');
+            notice.className = 'glass-card p-stack-md rounded-xl text-on-surface mb-4';
+            const friends = body.visibility === 'FRIENDS';
+            const next = ['/playing-stats.html', '/wrapped.html'].includes(window.location.pathname) ? window.location.pathname : null;
+            notice.innerHTML = friends
+                ? `This profile is shared with Steam friends only.${body.reason === 'SIGN_IN_REQUIRED' && next
+                    ? ` <a class="text-primary font-semibold hover:underline" href="/steam/login?next=${next}">Sign in with Steam</a> to check.`
+                    : ' If you are friends, the owner\'s or your own Steam friend list has to be public so it can be verified.'}`
+                : 'This profile is private.';
+            (document.querySelector('main') || document.body).prepend(notice);
+        }
+        return true;
+    };
+
     const pageSteamId = () => document.getElementById('steamId')?.value?.trim()
         || new URLSearchParams(window.location.search).get('steamId')?.trim()
         || null;
@@ -129,6 +155,6 @@
         });
     };
 
-    window.SteamWidgetAccount = { fetchMe, confirmDialog, toggleTracking, toggleOnlineTracking, escapeHtml };
+    window.SteamWidgetAccount = { fetchMe, confirmDialog, toggleTracking, toggleOnlineTracking, noticeIfRestricted, escapeHtml };
     document.addEventListener('DOMContentLoaded', interceptTrackingLinks);
 })();

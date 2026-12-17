@@ -532,7 +532,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const fetchJsonOrNull = async (url) => {
         try {
             const res = await fetch(url);
-            if (!res.ok) return null;
+            if (!res.ok) {
+                await window.SteamWidgetAccount?.noticeIfRestricted(res);
+                return null;
+            }
             return await res.json();
         } catch (e) {
             return null;

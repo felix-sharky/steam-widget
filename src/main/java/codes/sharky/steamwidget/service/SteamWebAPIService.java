@@ -2,20 +2,28 @@ package codes.sharky.steamwidget.service;
 
 import codes.sharky.steamwidget.component.SteamWebAPI;
 import com.lukaspradel.steamapi.core.exception.SteamApiException;
+import com.lukaspradel.steamapi.data.json.friendslist.Friend;
+import com.lukaspradel.steamapi.data.json.friendslist.GetFriendList;
 import com.lukaspradel.steamapi.data.json.ownedgames.GetOwnedGames;
 import com.lukaspradel.steamapi.data.json.playersummaries.GetPlayerSummaries;
 import com.lukaspradel.steamapi.data.json.playersummaries.Player;
 import com.lukaspradel.steamapi.data.json.recentlyplayedgames.GetRecentlyPlayedGames;
 import com.lukaspradel.steamapi.data.json.resolvevanityurl.ResolveVanityURL;
+import com.lukaspradel.steamapi.webapi.request.GetFriendListRequest;
 import com.lukaspradel.steamapi.webapi.request.GetOwnedGamesRequest;
 import com.lukaspradel.steamapi.webapi.request.GetPlayerSummariesRequest;
 import com.lukaspradel.steamapi.webapi.request.GetRecentlyPlayedGamesRequest;
 import com.lukaspradel.steamapi.webapi.request.ResolveVanityUrlRequest;
 import lombok.extern.slf4j.Slf4j;
+import codes.sharky.steamwidget.config.CacheConfig;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -177,4 +185,26 @@ public class SteamWebAPIService {
         return id;
     }
 
+
+    /**
+     * The Steam IDs of a user's friends, or empty when the list can't be read (private friend list,
+     * unknown user, Steam error). Cached for a few minutes.
+     *
+     * @param steamId Steam64 ID whose friends to look up
+     */
+    @Cacheable(cacheNames = CacheConfig.FRIEND_LIST, key = "#steamId")
+    public Optional<Set<String>> getFriendIds(String steamId) {
+        try {
+            GetFriendListRequest request = new GetFriendListRequest.GetFriendListRequestBuilder(steamId)
+                    .relationship(GetFriendListRequest.Relationship.FRIEND).buildRequest();
+            GetFriendList result = api.getClient().<GetFriendList>processRequest(request);
+            if (result == null || result.getFriendslist() == null || result.getFriendslist().getFriends() == null) {
+                return Optional.empty();
+            }
+            return Optional.of(result.getFriendslist().getFriends().stream().map(Friend::getSteamid).collect(Collectors.toSet()));
+        } catch (Exception exception) {
+            log.debug("Friend list of {} not readable: {}", steamId, exception.getMessage());
+            return Optional.empty();
+        }
+    }
 }

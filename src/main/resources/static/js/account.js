@@ -1,4 +1,5 @@
-// Account page: linked Steam account, play tracking switch, signed-in devices and deletion.
+// Account page: linked Steam account, who can see the page and stats, page sections, tracking switches,
+// signed-in devices and deletion.
 // Everything goes through /api/account/*; changes that delete data ask for confirmation first.
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -47,6 +48,54 @@ document.addEventListener('DOMContentLoaded', async () => {
         const response = await fetch('/api/account/identities/steam?confirmed=true', { method: 'DELETE', credentials: 'same-origin' });
         if (response.ok) window.location.reload();
         else showNotice("Couldn't unlink your Steam account.");
+    });
+
+    // Page audience, claim and sections
+    const sectionBoxes = document.querySelectorAll('input[data-section]');
+    const audienceRadios = document.querySelectorAll('input[name="audience"]');
+    const renderPage = (view) => {
+        $('pageCard').hidden = false;
+        $('pageLink').href = `/u/${view.steamId}`;
+        audienceRadios.forEach((radio) => { radio.checked = radio.value === view.audience; });
+        $('claimText').textContent = view.claimed
+            ? 'Your page is claimed: search engines can index it (when public) and you choose which sections it shows.'
+            : 'Claim your page to let search engines index it (when public) and to choose which sections it shows.';
+        $('claimToggle').textContent = view.claimed ? 'Un-claim page' : 'Claim page';
+        $('claimToggle').dataset.claimed = String(view.claimed);
+        $('sectionToggles').hidden = !view.claimed;
+        sectionBoxes.forEach((box) => { box.checked = Boolean(view[box.dataset.section]); });
+    };
+    const savePage = async (changes) => {
+        try {
+            const response = await fetch('/api/account/profile-page', {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(changes)
+            });
+            if (!response.ok) throw new Error(`${response.status}`);
+            renderPage(await response.json());
+        } catch (e) {
+            showNotice("Couldn't save your page settings. Please try again.");
+            loadPage();
+        }
+    };
+    const loadPage = async () => {
+        const response = await fetch('/api/account/profile-page', { credentials: 'same-origin' });
+        if (response.ok) renderPage(await response.json());
+    };
+    if (me.steamId) loadPage();
+    audienceRadios.forEach((radio) => radio.addEventListener('change', () => savePage({ audience: radio.value })));
+    sectionBoxes.forEach((box) => box.addEventListener('change', () => savePage({ [box.dataset.section]: box.checked })));
+    $('claimToggle').addEventListener('click', async () => {
+        const claimed = $('claimToggle').dataset.claimed === 'true';
+        if (claimed && !await confirmDialog({
+            title: 'Un-claim your page?',
+            message: 'Your page goes back to the default: not indexed and all sections shown. Nothing is deleted and you can claim it again any time.',
+            confirmLabel: 'Un-claim',
+            destructive: true
+        })) return;
+        savePage({ claimed: !claimed });
     });
 
     // Play tracking

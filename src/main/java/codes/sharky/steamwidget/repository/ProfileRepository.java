@@ -1,6 +1,7 @@
 package codes.sharky.steamwidget.repository;
 
 import codes.sharky.steamwidget.entity.Profile;
+import codes.sharky.steamwidget.model.PageAudience;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -46,6 +47,11 @@ public interface ProfileRepository extends JpaRepository<Profile, String>, JpaSp
     List<Profile> findAllByCachingIsTrueAndProfileCache_LastrequestBefore(LocalDateTime lastrequestBefore);
 
     List<Profile> findAllByCachingIsTrue();
+
+    @Modifying
+    @Transactional
+    @Query(value = "update Profile p set p.pageAudience = :audience where p.steam64id = :steamId")
+    void updatePageAudience(@Param("steamId") String steamId, @Param("audience") PageAudience audience);
 
     @Modifying
     @Transactional
