@@ -1,12 +1,20 @@
 {
+  "id": "/",
   "name": "steam-widget",
   "short_name": "steam-widget",
   "description": "Generate Steam badges and widgets, track playing stats, and turn your Steam playtime into a shareable Wrapped-style recap.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#140a1f",
   "theme_color": "#e07d26",
+  "categories": [
+    "games",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/img/logo.png",
@@ -31,6 +39,47 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Playing stats",
+      "short_name": "Stats",
+      "description": "Track your Steam playing stats",
+      "url": "/playing-stats.html",
+      "icons": [
+        {
+          "src": "/img/logo-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Wrapped",
+      "short_name": "Wrapped",
+      "description": "Your Steam playtime recap",
+      "url": "/wrapped.html",
+      "icons": [
+        {
+          "src": "/img/logo-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "short_name": "Account",
+      "description": "Manage your account and profile page",
+      "url": "/account.html",
+      "icons": [
+        {
+          "src": "/img/logo-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
