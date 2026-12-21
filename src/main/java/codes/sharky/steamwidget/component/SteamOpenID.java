@@ -11,6 +11,9 @@ import org.openid4java.discovery.Identifier;
 import org.openid4java.message.AuthRequest;
 import org.openid4java.message.MessageException;
 import org.openid4java.message.ParameterList;
+import org.openid4java.util.HttpClientFactory;
+import org.openid4java.util.ProxyProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -48,9 +51,14 @@ public class SteamOpenID {
 
     /**
      * Creates the {@link ConsumerManager} and sets up
-     * the {@link DiscoveryInformation}
+     * the {@link DiscoveryInformation}.
+     *
+     * @param proxy optional {@code host:port} of an HTTP proxy that all requests to Steam's OpenID
+     *              endpoints are sent through (empty = connect directly). Useful when the server's own
+     *              IP is blocked by Steam's CDN.
      */
-    public SteamOpenID() {
+    public SteamOpenID(@Value("${steam.openid.proxy:}") String proxy) {
+        configureProxy(proxy);
         manager = new ConsumerManager();
         manager.setMaxAssocAttempts(0);
         try {
@@ -59,6 +67,27 @@ public class SteamOpenID {
             log.error("Error while discovering OpenID:\n", e);
             discovered = null;
         }
+    }
+
+    /**
+     * Routes openid4java's HTTP requests (discovery, claimed-ID lookup, check_authentication)
+     * through the given {@code host:port} proxy. The setting is global to the library and must be
+     * applied before the first request is made.
+     */
+    static void configureProxy(String proxy) {
+        if (proxy == null || proxy.isBlank()) {
+            HttpClientFactory.setProxyProperties(null);
+            return;
+        }
+        int separator = proxy.lastIndexOf(':');
+        if (separator <= 0 || separator == proxy.length() - 1) {
+            throw new IllegalArgumentException("steam.openid.proxy must be host:port, got: " + proxy);
+        }
+        ProxyProperties properties = new ProxyProperties();
+        properties.setProxyHostName(proxy.substring(0, separator).trim());
+        properties.setProxyPort(Integer.parseInt(proxy.substring(separator + 1).trim()));
+        HttpClientFactory.setProxyProperties(properties);
+        log.info("Steam OpenID requests go through proxy {}", proxy);
     }
 
     /**
@@ -106,6 +135,9 @@ public class SteamOpenID {
         try {
             VerificationResult verification = manager.verify(receivingUrl, responseList, this.discovered);
             Identifier verifiedId = verification.getVerifiedId();
+            if (verifiedId == null) {
+                log.warn("Steam login verification failed: {}", verification.getStatusMsg());
+            }
             if (verifiedId != null) {
                 String id = verifiedId.getIdentifier();
                 Matcher matcher = STEAM_REGEX.matcher(id);
