@@ -33,7 +33,7 @@ import java.util.UUID;
         indexes = @Index(name = "idx_account_identity_account", columnList = "account_id"))
 public class AccountIdentity {
 
-    public enum Provider { STEAM, APPLE, GOOGLE }
+    public enum Provider { STEAM, APPLE, GOOGLE, DISCORD }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

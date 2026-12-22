@@ -52,12 +52,13 @@
             th:text="${decision == 'PRIVATE'} ? 'This profile is private' : 'This profile is friends only'">This profile is private</h1>
         <p class="text-on-surface-variant font-body-md mt-2 mb-6" th:switch="${decision}">
             <span th:case="'PRIVATE'">Its owner keeps their steam-widget page and stats to themselves.</span>
-            <span th:case="'SIGN_IN_REQUIRED'">Only Steam friends of the owner can see this page. Sign in with Steam to check.</span>
+            <span th:case="'SIGN_IN_REQUIRED'">Only Steam friends of the owner can see this page. Sign in to check.</span>
             <span th:case="*">Only Steam friends of the owner can see this page. If you are friends, the owner's or your own Steam friend list has to be public so we can verify it.</span>
         </p>
         <a th:if="${decision == 'SIGN_IN_REQUIRED'}" th:href="@{/steam/login(returnTo='/u/' + ${steamId})}"
+           data-signin data-signin-requires="steam"
            class="badge-btn-primary inline-flex items-center gap-1.5 px-6 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95">
-            Sign in with Steam
+            Sign in
         </a>
         <a th:unless="${decision == 'SIGN_IN_REQUIRED'}" href="/"
            class="badge-btn-primary inline-flex items-center gap-1.5 px-6 py-3 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95">

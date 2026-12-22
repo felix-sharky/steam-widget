@@ -36,6 +36,12 @@ public final class SessionAttributes {
     /** Request attribute set by the bearer filter with the id of the caller's account token. */
     public static final String BEARER_TOKEN_ID = "bearerTokenId";
 
+    /** Random state sent to Discord for a login, checked and cleared on the callback. */
+    public static final String DISCORD_LOGIN_STATE = "discordLoginState";
+
+    /** Random state sent to Discord for linking, checked and cleared on the callback. */
+    public static final String DISCORD_LINK_STATE = "discordLinkState";
+
     private SessionAttributes() {
     }
 }

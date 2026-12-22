@@ -26,6 +26,12 @@ public class AccountService {
 
     public enum LinkResult { LINKED, ALREADY_LINKED, MERGED, CONFLICT }
 
+    public enum DiscordSignIn { SIGNED_IN, CONFLICT, NO_STEAM }
+
+    /** {@code account} and {@code steamId} are null on a conflict or when there is no Steam connection to sign up with; {@code steamId} is also null for an account without Steam. */
+    public record DiscordLogin(DiscordSignIn result, Account account, String steamId) {
+    }
+
     public enum UnlinkResult { UNLINKED, NOT_LINKED, LAST_IDENTITY }
 
     private final AccountRepository accounts;
@@ -129,6 +135,73 @@ public class AccountService {
         accounts.deleteById(otherAccountId);
         fillDisplayName(accountId, steamId);
         return LinkResult.MERGED;
+    }
+
+    /**
+     * Signs in with a Discord account whose verified Steam connection is {@code steamId}. A known Discord
+     * ID signs in to its account ({@code steamId} may then be null: a hidden connection is fine); the connection is not compared, so a changed or hidden Steam connection
+     * never locks anyone out. Otherwise the Steam ID's account gets the Discord identity, or a new account
+     * is created with both.
+     */
+    @Transactional
+    public DiscordLogin signInWithDiscord(String discordId, String discordName, String steamId) {
+        Instant now = clock.instant();
+        Optional<AccountIdentity> known = identities.findByProviderAndSubject(AccountIdentity.Provider.DISCORD, discordId);
+        if (known.isPresent()) {
+            Optional<Account> account = accounts.findById(known.get().getAccountId());
+            if (account.isPresent()) {
+                return discordSignedIn(account.get(), known.get(), steamId, now);
+            }
+            identities.delete(known.get()); // orphaned identity; recreate below
+        }
+        if (steamId == null) {
+            return new DiscordLogin(DiscordSignIn.NO_STEAM, null, null);
+        }
+        Optional<AccountIdentity> steamHolder = identities.findByProviderAndSubject(AccountIdentity.Provider.STEAM, steamId);
+        if (steamHolder.isPresent()) {
+            Optional<Account> account = accounts.findById(steamHolder.get().getAccountId());
+            if (account.isPresent()) {
+                UUID accountId = account.get().getId();
+                if (identities.findByAccountIdAndProvider(accountId, AccountIdentity.Provider.DISCORD).isPresent()) {
+                    return new DiscordLogin(DiscordSignIn.CONFLICT, null, null);
+                }
+                AccountIdentity discord = identities.save(new AccountIdentity(accountId, AccountIdentity.Provider.DISCORD, discordId, now));
+                return discordSignedIn(account.get(), discord, steamId, now);
+            }
+            identities.delete(steamHolder.get()); // orphaned identity; recreate below
+        }
+        String persona = personaName(steamId);
+        String name = persona != null ? persona : discordName;
+        Account account = accounts.save(new Account(UUID.randomUUID(), name, now));
+        identities.save(new AccountIdentity(account.getId(), AccountIdentity.Provider.STEAM, steamId, now));
+        AccountIdentity discord = identities.save(new AccountIdentity(account.getId(), AccountIdentity.Provider.DISCORD, discordId, now));
+        return discordSignedIn(account, discord, steamId, now);
+    }
+
+    private DiscordLogin discordSignedIn(Account account, AccountIdentity discord, String connectionSteamId, Instant now) {
+        String steamId = steamIdOf(account.getId()).orElse(null);
+        if (steamId == null && connectionSteamId != null
+                && linkSteam(account.getId(), connectionSteamId) != LinkResult.CONFLICT) {
+            steamId = steamIdOf(account.getId()).orElse(null);
+        }
+        account.setLastLoginAt(now);
+        discord.setLastUsedAt(now);
+        identities.save(discord);
+        return new DiscordLogin(DiscordSignIn.SIGNED_IN, accounts.save(account), steamId);
+    }
+
+    /** Links a Discord account, already proven through Discord OAuth. Never merges accounts. */
+    @Transactional
+    public LinkResult linkDiscord(UUID accountId, String discordId) {
+        Optional<AccountIdentity> holder = identities.findByProviderAndSubject(AccountIdentity.Provider.DISCORD, discordId);
+        if (holder.isPresent()) {
+            return holder.get().getAccountId().equals(accountId) ? LinkResult.ALREADY_LINKED : LinkResult.CONFLICT;
+        }
+        if (identities.findByAccountIdAndProvider(accountId, AccountIdentity.Provider.DISCORD).isPresent()) {
+            return LinkResult.CONFLICT;
+        }
+        identities.save(new AccountIdentity(accountId, AccountIdentity.Provider.DISCORD, discordId, clock.instant()));
+        return LinkResult.LINKED;
     }
 
     /** Removes one sign-in identity. The last identity can't be removed; delete the account instead. */

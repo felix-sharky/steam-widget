@@ -284,7 +284,7 @@ Deletes the account, its sign-in methods and sign-ins. For a linked Steam ID it 
 
 ### `DELETE /api/account/identities/{provider}?confirmed=true`
 
-Unlinks a sign-in method (`steam`, `apple`, `google`). Profile and tracking data stay with the Steam ID. `409` `{ "error": "last_identity" }` for the only sign-in method, `404` if not linked, `428` without `confirmed=true`.
+Unlinks a sign-in method (`steam`, `apple`, `google`, `discord`). Profile and tracking data stay with the Steam ID. `409` `{ "error": "last_identity" }` for the only sign-in method, `404` if not linked, `428` without `confirmed=true`.
 
 ### Linking Steam
 
@@ -292,6 +292,27 @@ Unlinks a sign-in method (`steam`, `apple`, `google`). Profile and tracking data
 - App: `POST /api/account/steam/link-ticket` with `{ "redirect": "steamwidget://linked" }` returns `{ "url": "…/steam/link?ticket=…", "expiresAt": "…" }` (single use, 2 minutes). Open the URL in an auth browser session; it ends at `steamwidget://linked?status=linked|conflict|failed`.
 
 `conflict` means the Steam account belongs to another account that also has another sign-in method. If the other account was created by a Steam sign-in and has nothing else, it is merged into the current one.
+
+### `GET /api/auth/providers`
+
+Lists the configured sign-in methods in display order (Steam first, then the others); the sign-in dialog and the account page are built from it.
+
+```json
+{ "providers": [
+  { "id": "steam", "label": "Steam", "loginPath": "/steam/login", "linkPath": "/steam/link", "providesSteamId": true, "hint": null },
+  { "id": "discord", "label": "Discord", "loginPath": "/discord/login", "linkPath": "/discord/link", "providesSteamId": true, "hint": "Needs your Steam account linked in Discord." }
+] }
+```
+
+`id` is the lower-case identity provider name (also used in `DELETE /api/account/identities/{id}`). `providesSteamId: false` marks a provider that cannot tell which Steam account someone has; prompts that need one (claim page, friends-only profiles) do not offer it. `hint` is optional helper text.
+
+### Discord
+
+Sign in with Discord is available when the server has `discord.client-id` and `discord.client-secret` configured (otherwise every Discord endpoint returns `404`). See `GET /api/auth/providers` below.
+
+- **Login:** `GET /discord/login` takes the same optional `returnTo`, `next`, `app` and `redirect` parameters as `/steam/login`. The Steam ID comes from the user's **verified** Steam connection in Discord. A Discord account that is not yet known to Steam Widget and has no verified Steam connection is refused: the web ends on `/?login=discord_no_steam`, any other failure on `/?login=failed`. A Discord account that signed in before keeps working even if its Steam connection later changes or is hidden.
+- **App login:** `GET /discord/login?app=1&redirect=steamwidget://auth` ends at `steamwidget://auth?code=<one-time-code>` (exchange it at `POST /api/session/token`) or `steamwidget://auth?error=login_failed`.
+- **Linking:** web, signed in: `GET /discord/link`, returning to `/account.html?link=discord_linked|discord_conflict|discord_failed`. App: `POST /api/account/discord/link-ticket` with `{ "redirect": "steamwidget://linked" }`, same response and deep link as the Steam ticket. `conflict` means that Discord account or this account already has a Discord identity; accounts are never merged through Discord.
 
 ### Web sign-in
 

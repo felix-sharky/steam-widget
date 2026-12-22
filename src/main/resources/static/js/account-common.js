@@ -117,7 +117,7 @@
             const next = ['/playing-stats.html', '/wrapped.html'].includes(window.location.pathname) ? window.location.pathname : null;
             notice.innerHTML = friends
                 ? `This profile is shared with Steam friends only.${body.reason === 'SIGN_IN_REQUIRED' && next
-                    ? ` <a class="text-primary font-semibold hover:underline" href="/steam/login?next=${next}">Sign in with Steam</a> to check.`
+                    ? ` <a class="text-primary font-semibold hover:underline" href="/steam/login?next=${next}" data-signin data-signin-requires="steam">Sign in</a> to check.`
                     : ' If you are friends, the owner\'s or your own Steam friend list has to be public so it can be verified.'}`
                 : 'This profile is private.';
             (document.querySelector('main') || document.body).prepend(notice);

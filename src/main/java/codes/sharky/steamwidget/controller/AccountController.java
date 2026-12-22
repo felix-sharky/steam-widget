@@ -354,6 +354,16 @@ public class AccountController {
      */
     @PostMapping("/api/account/steam/link-ticket")
     public ResponseEntity<?> linkTicket(@RequestBody(required = false) LinkTicketRequest body, HttpServletRequest request) {
+        return issueLinkTicket(body, request, "/steam/link");
+    }
+
+    /** Same as the Steam ticket, for the Discord linking flow. */
+    @PostMapping("/api/account/discord/link-ticket")
+    public ResponseEntity<?> discordLinkTicket(@RequestBody(required = false) LinkTicketRequest body, HttpServletRequest request) {
+        return issueLinkTicket(body, request, "/discord/link");
+    }
+
+    private ResponseEntity<?> issueLinkTicket(LinkTicketRequest body, HttpServletRequest request, String path) {
         Optional<UUID> accountId = RequestIdentity.accountId(request);
         if (accountId.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -367,7 +377,7 @@ public class AccountController {
         }
         AccountTokenService.Issued ticket = tokens.issue(accountId.get(), AccountToken.Kind.LINK_TICKET, null);
         String url = UriComponentsBuilder.fromUriString(baseUrl(request))
-                .path("/steam/link")
+                .path(path)
                 .queryParam("ticket", ticket.secret())
                 .queryParam("redirect", redirect)
                 .encode()

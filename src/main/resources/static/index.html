@@ -85,6 +85,7 @@
     <script type="text/javascript" src="/js/generator.js"></script>
     <script defer src="https://umami.gamerzone.cloud/script.js" data-website-id="dc9569e5-f55b-4d84-b162-20f7e7715cd3"></script>
     <script defer src="/js/layout-effects.js"></script>
+    <script defer src="/js/discord-auth.js"></script>
     <script src="/js/pwa.js" defer></script>
 </head>
 <body class="bg-background text-on-background font-body-md custom-scrollbar">
@@ -158,16 +159,19 @@
         <!-- Column 1: Registration desk (Left) -->
         <div class="lg:col-span-7 space-y-6">
 
+            <div id="loginNotice" class="glass-card p-stack-md rounded-xl text-on-surface" role="status" hidden></div>
+
             <!-- Sign-In Card -->
             <div class="glass-card p-stack-lg rounded-xl relative">
                 <div class="relative z-10 space-y-4">
                     <div class="flex items-center gap-3">
                         <span class="material-symbols-outlined text-primary">login</span>
-                        <h2 class="font-headline-sm text-headline-sm text-on-surface">Verify with Steam</h2>
+                        <h2 class="font-headline-sm text-headline-sm text-on-surface">Sign in</h2>
                     </div>
                     <p class="text-on-surface-variant font-body-md">Sign in to auto-fill your registration and claim your own badge page.</p>
-                    <a class="inline-block transition-transform duration-150 active:scale-95" href="/steam/login" data-umami-event="link_steam_login">
-                        <img src="/img/steam_login-button_openid.png" alt="Login with Steam" class="h-10">
+                    <a class="badge-btn-primary inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95" href="/steam/login" data-signin data-umami-event="link_signin_home">
+                        <span class="material-symbols-outlined text-base">login</span>
+                        Sign in
                     </a>
                 </div>
             </div>

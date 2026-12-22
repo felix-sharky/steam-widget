@@ -124,7 +124,7 @@
             <p class="text-on-surface-variant font-body-md mt-1" th:text="${view.statusText()}">Status</p>
             <div class="flex flex-wrap items-center gap-2 mt-3">
                 <a th:if="${!visibility.claimed()}" th:href="@{'/steam/login'(returnTo='/u/' + ${view.steamId64()})}"
-                   rel="nofollow"
+                   rel="nofollow" data-signin data-signin-requires="steam"
                    class="badge-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-bold text-sm transition-all duration-150 active:scale-95">
                     <span class="material-symbols-outlined text-base">person_add</span>
                     Claim this page

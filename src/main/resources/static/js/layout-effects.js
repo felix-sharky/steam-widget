@@ -292,11 +292,51 @@ const fetchProfileSummary = async (steamId) => {
     }
 };
 
-const loggedOutAccountMenuContent = () => `
-    <a href="/steam/login" class="flex items-center gap-2 px-4 py-2 text-on-surface font-semibold hover:bg-surface-container-highest transition-colors">
-        <span class="material-symbols-outlined text-base">login</span>
-        Login with Steam
-    </a>`;
+// Every sign-in prompt on the site is a link marked data-signin. Clicking one opens the shared sign-in
+// dialog (loaded on first use); if the dialog can't open, the link just does what it always did.
+let signInDialogLoader = null;
+const loadSignInDialog = () => {
+    signInDialogLoader ??= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '/js/signin-dialog.js';
+        script.onload = () => resolve();
+        script.onerror = () => {
+            signInDialogLoader = null;
+            reject(new Error('signin dialog unavailable'));
+        };
+        document.head.appendChild(script);
+    });
+    return signInDialogLoader;
+};
+
+document.addEventListener('click', async (event) => {
+    const prompt = event.target.closest ? event.target.closest('[data-signin]') : null;
+    if (!prompt || event.defaultPrevented || event.button !== 0
+        || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const url = new URL(prompt.href, window.location.origin);
+    const options = {
+        next: url.searchParams.get('next'),
+        returnTo: url.searchParams.get('returnTo'),
+        requiresSteam: prompt.dataset.signinRequires === 'steam'
+    };
+    try {
+        await loadSignInDialog();
+        if (await window.SteamWidgetSignIn.open(prompt, options)) return;
+    } catch (e) { /* fall through to the plain link */ }
+    window.location.href = prompt.href;
+});
+
+const signedOutNavSignIn = () => {
+    const link = document.createElement('a');
+    link.href = '/steam/login';
+    link.setAttribute('data-signin', '');
+    link.setAttribute('data-umami-event', 'signin_open_nav');
+    link.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-label-md text-label-md uppercase text-primary-container '
+        + 'border border-primary-container/40 hover:bg-primary-container/10 transition-colors';
+    link.innerHTML = '<span class="material-symbols-outlined text-base">login</span>Sign in';
+    return link;
+};
 
 const loggedInAccountMenuContent = (steamId, profile) => {
     const name = profile?.name || 'My profile';
@@ -323,6 +363,8 @@ const loggedInAccountMenuContent = (steamId, profile) => {
 };
 
 const buildNavAccountMenu = (signedIn, steamId, profile) => {
+    if (!signedIn) return signedOutNavSignIn();
+
     const wrapper = document.createElement('div');
     wrapper.className = 'relative';
 
@@ -336,7 +378,7 @@ const buildNavAccountMenu = (signedIn, steamId, profile) => {
 
     const dropdown = document.createElement('div');
     dropdown.className = 'hidden absolute right-0 mt-2 w-56 rounded-lg bg-surface-container-high border border-outline-variant/20 shadow-lg py-2 z-50';
-    dropdown.innerHTML = signedIn ? loggedInAccountMenuContent(steamId, profile) : loggedOutAccountMenuContent();
+    dropdown.innerHTML = loggedInAccountMenuContent(steamId, profile);
 
     const closeDropdown = () => {
         dropdown.classList.add('hidden');
@@ -363,9 +405,9 @@ const buildNavAccountMenu = (signedIn, steamId, profile) => {
 };
 
 const loggedOutMobileAccountContent = () => `
-    <a href="/steam/login" class="flex items-center gap-2 text-primary font-label-md text-label-md uppercase py-2" data-umami-event="link_steam_login">
+    <a href="/steam/login" class="flex items-center gap-2 text-primary font-label-md text-label-md uppercase py-2" data-signin data-umami-event="signin_open_nav_mobile">
         <span class="material-symbols-outlined text-base">login</span>
-        Login with Steam
+        Sign in
     </a>`;
 
 const loggedInMobileAccountContent = (steamId, profile) => {
