@@ -127,6 +127,23 @@ public class AccountController {
                 .toList());
     }
 
+    /** Signs the account out on every device, this one included. */
+    @PostMapping("/api/account/logout-all")
+    public ResponseEntity<Void> logoutAll(HttpServletRequest request, HttpServletResponse response) {
+        Optional<UUID> accountId = RequestIdentity.accountId(request);
+        if (accountId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (isCrossSite(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        tokens.revokeAll(accountId.get());
+        if (!RequestIdentity.isBearerRequest(request)) {
+            webSignIn.signOut(request, response);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/api/account/sessions/{id}")
     public ResponseEntity<Void> revokeSession(@PathVariable long id, HttpServletRequest request) {
         Optional<UUID> accountId = RequestIdentity.accountId(request);

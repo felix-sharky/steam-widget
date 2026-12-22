@@ -26,8 +26,12 @@ public class WebSignIn {
         this.tokens = tokens;
     }
 
-    /** Starts a fresh session for the account and issues a new remember-me cookie. */
+    /**
+     * Starts a fresh session for the account and issues a new remember-me cookie. A token this browser already
+     * holds is revoked first, so signing in again replaces the device entry instead of adding a second one.
+     */
     public void signIn(HttpServletRequest request, HttpServletResponse response, UUID accountId, String steamId) {
+        rememberSecret(request).ifPresent(secret -> tokens.revokeSecret(AccountToken.Kind.WEB, secret));
         HttpSession session = request.getSession(true);
         request.changeSessionId();
         session.setAttribute(SessionAttributes.ACCOUNT_ID, accountId.toString());

@@ -237,6 +237,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     loadSessions();
 
+    $('logoutAllBtn').addEventListener('click', async () => {
+        const ok = await confirmDialog({
+            title: 'Sign out on every device?',
+            message: "You'll be signed out here and on all your other browsers and apps. You can sign in again any time.",
+            confirmLabel: 'Sign out everywhere',
+            destructive: true
+        });
+        if (!ok) return;
+        const response = await fetch('/api/account/logout-all', { method: 'POST', credentials: 'same-origin' });
+        if (response.ok) window.location.assign('/');
+        else showNotice("Couldn't sign you out everywhere. Please try again.");
+    });
+
     // Delete
     $('deleteAccountBtn').addEventListener('click', async () => {
         const ok = await confirmDialog({
