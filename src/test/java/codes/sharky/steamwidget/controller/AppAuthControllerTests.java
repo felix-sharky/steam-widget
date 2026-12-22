@@ -8,6 +8,7 @@ import codes.sharky.steamwidget.service.AccountTokenService;
 import codes.sharky.steamwidget.service.AppAuthService;
 import codes.sharky.steamwidget.service.ProfileService;
 import codes.sharky.steamwidget.service.SessionAttributes;
+import codes.sharky.steamwidget.service.WebLoginCompletion;
 import codes.sharky.steamwidget.service.WebSignIn;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class AppAuthControllerTests {
         accountTokenService = mock(AccountTokenService.class);
         webSignIn = mock(WebSignIn.class);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new SteamOpenIDController(steamOpenID, profileService, appAuthService, accountService, webSignIn),
+                new SteamOpenIDController(steamOpenID, appAuthService, accountService, webSignIn, new WebLoginCompletion(webSignIn, profileService)),
                 new AppAuthController(appAuthService, accountService, accountTokenService)).build();
     }
 
