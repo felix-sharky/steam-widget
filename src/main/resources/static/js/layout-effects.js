@@ -447,6 +447,8 @@ const showNavLoginIndicator = async () => {
 
     const { steamId, accountId } = await fetchSession();
     const signedIn = Boolean(accountId || steamId);
+    // Pages that invite visitors to sign in (the home page card) drop that invitation for signed-in users.
+    if (signedIn) document.querySelectorAll('[data-signin-card]').forEach((card) => card.remove());
     const profile = steamId ? await fetchProfileSummary(steamId) : null;
 
     // Join the desktop link group when the page has one (index.html-style nav), or a page's
